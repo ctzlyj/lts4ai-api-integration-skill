@@ -14,7 +14,7 @@ Use the production base URL `https://api.lts4ai.com/v1` and an LTS4AI API Key in
 从本 Skill 目录运行下面的只读命令，将示例替换为用户的客户端和模型。用户尚未选定模型时，用第二条列出该客户端的候选，让用户选。使用正式站时确认 `LTS4AI_BASE_URL` 未设置或指向 `https://api.lts4ai.com/v1`，凭据只从目标环境读取。
 
 ```text
-python scripts/lts4ai.py coding-check --client codex --model "claude-fable-5-2"
+python scripts/lts4ai.py coding-check --client codex --model "gemini-4-argon"
 python scripts/lts4ai.py coding-check --client codex --list
 ```
 
@@ -22,7 +22,7 @@ python scripts/lts4ai.py coding-check --client codex --list
 
 | 目标 | `--client` | 客户端条件 | 配置指南 |
 | --- | --- | --- | --- |
-| Codex CLI | `codex` | Responses | [独立配置与 Fable 专用参数](references/codex.md) |
+| Codex CLI | `codex` | Responses | [Gemini 等文本模型的独立配置与工具调用](references/codex.md) |
 | Claude Code | `claude-code` | Claude 模型和 Anthropic Messages | [网关认证与主模型选择](references/claude-code.md) |
 | OpenCode 或其他 OpenAI-compatible 聊天客户端 | `chat-completions` | Chat Completions | [OpenCode 与自定义客户端](references/chat-clients.md) |
 

@@ -6,27 +6,14 @@ Codex 的自定义 provider 使用 Responses。先从 Skill 目录运行 `python
 
 1. 在启动 Codex 的环境中设置 `LTS4AI_API_KEY`。配置文件只写变量名。若 Key 尚未就绪，可先准备配置，再提示用户在其终端或密钥管理器中设置。
 2. 查看 `codex --version`。0.134.0 起，`codex --profile lts4ai` 从 `$CODEX_HOME/lts4ai.config.toml` 读取独立配置。默认位置是用户主目录下的 `.codex/lts4ai.config.toml`，Windows 同理。新建该文件时保留原有的 `config.toml`。若同名 profile 或 provider 已用于其他服务，另选未使用的名称，并同步修改命令和表名。旧版先核对其配置格式。项目里的 `.codex/config.toml` 会忽略 provider 定义。
-3. 把下例中的 `EXACT_MODEL_ID` 换成完整 ID，保留大小写、前缀和分隔符。这里的 `base_url` 以 `/v1` 结尾，Codex 会追加 `/responses`。
+3. 使用下面的配置。把 `model` 换成用户从当前 Key 目录选择的完整 ID，保留前缀、档位后缀和大小写。`base_url` 以 `/v1` 结尾，Codex 会追加 `/responses`。
+
+## Gemini 和其他文本模型的起始配置
+
+例如，选择 `gemini-4-argon` 时，把以下内容写入上述独立 profile。其他 Gemini 文本 ID 有 `gemini-4-carbon`、`gemini-4-hydrogen`、`gemini-4-neon` 和 `gemini-3.8-flash`。同一份 profile 也可用于目录支持的 Claude、GPT、DeepSeek 等文本模型；每次只改 `model`。Codex 统一发送 Responses 请求，公网网关根据选定的线路处理上游协议。
 
 ```toml
-model = "EXACT_MODEL_ID"
-model_provider = "lts4ai"
-
-[model_providers.lts4ai]
-name = "LTS4AI"
-base_url = "https://api.lts4ai.com/v1"
-env_key = "LTS4AI_API_KEY"
-wire_api = "responses"
-```
-
-如果用户明确要求修改默认设置，将所需字段合并到用户级 `config.toml`。先保存旧文件，顶层字段放在首个表之前，同名字段或表在原处更新，保留其他 provider、MCP 和登录设置。桌面端或 IDE 能否选择该 profile，需按实际客户端确认。
-
-## Fable 专用配置
-
-2026-12-03 的网关发布为七个 Fable 公开别名接入了 Responses。以 `claude-fable-5-2` 为例，以下是一份完整 profile，可直接替代上面的通用示例。若用户选的是已支持的其他 Fable 别名，只替换 `model` 的值。
-
-```toml
-model = "claude-fable-5-2"
+model = "gemini-4-argon"
 model_provider = "lts4ai"
 model_reasoning_effort = "none"
 web_search = "disabled"
@@ -36,14 +23,21 @@ name = "LTS4AI"
 base_url = "https://api.lts4ai.com/v1"
 env_key = "LTS4AI_API_KEY"
 wire_api = "responses"
+stream_idle_timeout_ms = 600000
+stream_max_retries = 0
+request_max_retries = 0
 
 [model_providers.lts4ai.capabilities]
 remote_compaction = "unsupported"
 ```
 
-这组参数使用客户端本地工具、MCP 工具和本地上下文压缩。公网验收使用真实 Codex CLI、`claude-fable-5-2` 和隔离模拟上游，完成了工具调用与结果回传。该回执涵盖网关协议转换，本次验收的真实供应商请求数为零。其他模型的托管搜索、推理强度和压缩能力需按该模型另行核对。
+这组参数使用客户端本地工具、MCP 工具和本地上下文压缩，关闭托管搜索。流式等待上限留出 10 分钟，两项重试设置避免验收期间因超时重复提交。需要工具时请保留完整会话历史，包括网关返回的原始 `call_id`。对 Gemini，网关通过这个值保存下一轮需要的原生调用标识和思考签名；Codex CLI 会自动原样回传。若用户选择 `claude-fable-5-2`，同一份配置只需换模型名。若以后要启用供应商托管搜索、改变推理强度或启用远端压缩，按模型和线路分别核对支持情况。
+
+若用户明确要求设为默认，把同样的字段合并到用户级 `config.toml`。先保存旧值，顶层字段位于首个表之前；已有的提供方和键在原处更新，保留其他设置及登录。桌面端或 IDE 能否选择该 profile，按实际客户端确认。
 
 ## 检查、启动和恢复
+
+2026-12-04 的香港公网验收使用真实 Codex CLI。Argon、Hydrogen 和 3.8 Flash 均通过真实供应商的两轮测试，模型调用了本地 MCP 工具，收到工具结果并返回随机标记。Hydrogen 接续了原首轮流，Flash 的最终回答附带说明，其原包通过了客户端重放。Carbon 的真实线路返回 429，Neon 的同一请求在供应商记录中先限流后超时。这两款通过了模拟上游的工具往返测试，真实供应能力仍需复核。遇到此情况，请保留用户指定的 ID，并说明供应商状态。
 
 - **免费检查**。使用目录命令核对模型。在支持上述 profile 的 CLI 上，可运行 `codex --profile lts4ai mcp list` 让客户端读取配置，无需发起模型请求。只需查看退出状态和配置错误，保留本机 MCP 列表的私密性。此检查无法确认上游是否可用。
 - **开始使用**。从能读取 Key 的终端运行 `codex --profile lts4ai`，新建会话。核对选中的模型和 provider 后再发任务。若 CLI 加载了其他模型或代理，检查命令行覆盖项、项目模型选择以及本机代理接管情况。

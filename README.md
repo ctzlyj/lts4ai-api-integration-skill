@@ -19,7 +19,7 @@
 | Claude Code | Claude 模型身份、Messages 接口、网关认证及后台模型选择 | [Claude Code 配置](skills/lts4ai-api-integration/references/claude-code.md) |
 | OpenCode 等支持自定义 Chat Completions 的客户端 | 文本模型的 Chat Completions 接口、客户端版本和可用的工具调用能力 | [OpenCode 配置与其他客户端](skills/lts4ai-api-integration/references/chat-clients.md) |
 
-例如，`claude-fable-5-2` 有 Codex 通过公网网关与模拟上游完成两轮工具交互的记录；`deepseek-v4.1-flash` 当前公开目录只声明 Chat Completions，适合先查 OpenCode；`gpt-image-2.6` 可以作为 Agent 调用的生图能力。图片、语音和向量等专用模型有各自的用途，不能直接担任编程对话主模型。当前 Key 能看到哪些模型，以只读查询为准。
+例如，想在 Codex 使用 Gemini，可以直接让 Agent “按这个仓库把 `gemini-4-argon` 配到 Codex CLI”。Gemini、Claude 和通过 Chat Completions 转换的文本模型有独立 profile 示例。图片、语音和向量等专用模型有各自的接口；`gpt-image-2.6` 可作为生图工具。当前 Key 的模型清单可用只读命令查询。
 
 Agent 可以直接读取本仓库工作，无需先安装 Skill。反复使用时可按下方安装。密钥由使用者放入本机安全环境或客户端凭据存储，不用发给 Agent。
 
@@ -49,7 +49,7 @@ python scripts/lts4ai.py catalog --kind image
 - 在真正调用付费模型前，先完成模拟测试和只读检查。
 - 生图每请求1张，批量任务拆为独立请求；提交上游后成功、失败或超时均按次扣费，不自动重复生成。
 
-编程工具接入说明核对于 **2026-12-03**。具体可用模型、协议声明与价格以当前令牌的模型列表和在线目录为准。
+编程工具接入说明核对日期为 **2026-12-04**。具体可用模型、协议声明与价格以当前令牌的模型列表和在线目录为准。
 
 ## 可选：在 Codex 安装 Skill 以便反复使用
 

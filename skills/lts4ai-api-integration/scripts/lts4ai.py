@@ -40,6 +40,13 @@ FABLE_ALIASES = {
     "claude-fable-5", "claude-fable-5--max", "claude-fable-5-1", "claude-fable-5-1--max",
     "claude-fable-5-2", "claude-fable-5-2--max", "claude-fable-5-2--standard",
 }
+GEMINI_CODEX_CHECKS = {
+    "gemini-3.8-flash": "Two live supplier turns returned the tool marker; Codex accepted the recorded final stream on replay.",
+    "gemini-4-argon": "Codex CLI completed two live supplier turns and returned the tool marker.",
+    "gemini-4-carbon": "Simulated Gemini tool roundtrip passed. The live supplier returned HTTP 429 before a tool call.",
+    "gemini-4-hydrogen": "Two live supplier turns passed. Codex resumed the recorded first stream and returned the tool marker.",
+    "gemini-4-neon": "Simulated Gemini tool roundtrip passed. The live supplier logged HTTP 429 then 504 for the same request.",
+}
 MULTIPART_ROUTES = {"image-edit", "transcription", "translation"}
 REQUEST_LIMIT = 50 * 1024 * 1024
 PRICING_FIELDS = (
@@ -126,6 +133,8 @@ def coding_check(entry, model, client, origin, authenticated):
         result["historical_evidence"] = "2026-12-03: Fable alias included in gateway Responses release"
         if model == "claude-fable-5-2":
             result["tool_roundtrip"] = "2026-12-03: Codex CLI and production gateway with simulated upstream"
+    if official and client == "codex" and model in GEMINI_CODEX_CHECKS:
+        result["tool_roundtrip"] = "2026-12-04: " + GEMINI_CODEX_CHECKS[model]
 
     declared = isinstance(public_types, list) and endpoint in public_types
     if declared:
