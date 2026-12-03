@@ -46,14 +46,14 @@ def request_json(url: str, api_key: str | None, timeout: float) -> object:
         return json.load(response)
 
 
-def model_ids(payload: object) -> list[str]:
+def model_records(payload: object) -> list[dict]:
     if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
         raise ValueError("unexpected /v1/models response shape")
-    values = []
-    for item in payload["data"]:
-        if isinstance(item, dict) and isinstance(item.get("id"), str):
-            values.append(item["id"])
-    return values
+    return [item for item in payload["data"] if isinstance(item, dict) and isinstance(item.get("id"), str)]
+
+
+def model_ids(payload: object) -> list[str]:
+    return [item["id"] for item in model_records(payload)]
 
 
 def parse_args() -> argparse.Namespace:

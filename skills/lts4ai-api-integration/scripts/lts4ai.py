@@ -17,7 +17,7 @@ import urllib.parse
 import urllib.request
 from uuid import uuid4
 
-from check_lts4ai import DEFAULT_BASE_URL, NoRedirect, model_ids, request_json, service_origin
+from check_lts4ai import DEFAULT_BASE_URL, NoRedirect, model_records, request_json, service_origin
 
 
 ROUTES = {
@@ -33,6 +33,13 @@ ROUTES = {
     "translation": "/v1/audio/translations",
 }
 IMAGE_ROUTES = {"image-generation", "image-edit"}
+SPECIALIZED_ROUTES = IMAGE_ROUTES | {"embeddings", "speech", "transcription", "translation", "jina-rerank", "openai-video"}
+CLIENT_ENDPOINT = {"codex": "openai-response", "claude-code": "anthropic", "chat-completions": "openai"}
+CANDIDATE_STATUSES = {"candidate", "public_preview"}
+FABLE_ALIASES = {
+    "claude-fable-5", "claude-fable-5--max", "claude-fable-5-1", "claude-fable-5-1--max",
+    "claude-fable-5-2", "claude-fable-5-2--max", "claude-fable-5-2--standard",
+}
 MULTIPART_ROUTES = {"image-edit", "transcription", "translation"}
 REQUEST_LIMIT = 50 * 1024 * 1024
 PRICING_FIELDS = (
@@ -68,8 +75,10 @@ def catalog(origin, key):
         raise ValueError("Model Square returned an unexpected response")
     routes = pricing.get("supported_endpoint", {})
     entries = {row["model_name"]: row for row in pricing["data"] if isinstance(row, dict) and isinstance(row.get("model_name"), str)}
-    visible = set(model_ids(request_json(origin + "/v1/models", key, 20))) if key else None
-    ids = entries.keys() if visible is None else visible
+    token_records = {}
+    if key:
+        token_records = {item["id"]: item for item in model_records(request_json(origin + "/v1/models", key, 20))}
+    ids = token_records.keys() if key else entries.keys()
     result = []
     for name in sorted(ids):
         row = entries.get(name, {})
@@ -85,10 +94,82 @@ def catalog(origin, key):
         result.append({
             "id": name, "available": True if key else None, "capabilities": capabilities,
             "endpoints": endpoints, "advertised_endpoint_types": row.get("supported_endpoint_types", []),
+            "token_endpoint_types": token_records.get(name, {}).get("supported_endpoint_types"),
+            "tags": row.get("tags", ""),
             "groups": row.get("enable_groups", []), "description": row.get("description", ""),
             "pricing": {field: row[field] for field in PRICING_FIELDS if field in row},
         })
     return result
+
+
+def coding_check(entry, model, client, origin, authenticated):
+    endpoint = CLIENT_ENDPOINT[client]
+    public_types = entry["advertised_endpoint_types"] if entry else []
+    token_types = entry["token_endpoint_types"] if entry else None
+    result = {
+        "model": model, "client": client, "required_endpoint": ROUTES[endpoint],
+        "access": "unverified", "advertised_endpoint_types": public_types,
+        "token_endpoint_types": token_types, "protocol_evidence": "not_listed",
+        "tool_roundtrip": "unverified",
+    }
+    if authenticated:
+        result["access"] = "visible" if entry else "not_visible"
+    if entry is None:
+        result["status"] = "model_not_visible" if authenticated else "not_in_public_catalog"
+        return result
+
+    official = origin == service_origin(DEFAULT_BASE_URL)
+    is_fable = official and model in FABLE_ALIASES
+    if official and client == "codex" and model == "gpt-6.1-sol":
+        result["historical_evidence"] = "2026-12-01: ordinary Responses stream completed on LTS4AI"
+    if is_fable and client == "codex":
+        result["historical_evidence"] = "2026-12-03: Fable alias included in gateway Responses release"
+        if model == "claude-fable-5-2":
+            result["tool_roundtrip"] = "2026-12-03: Codex CLI and production gateway with simulated upstream"
+
+    declared = isinstance(public_types, list) and endpoint in public_types
+    if declared:
+        result["protocol_evidence"] = "public_catalog"
+    if token_types is not None:
+        if not isinstance(token_types, list) or (endpoint in token_types) != declared:
+            result["protocol_evidence"] = "catalogs_disagree_or_incomplete"
+        elif declared:
+            result["protocol_evidence"] = "public_and_token_catalogs"
+
+    capabilities = set(entry["capabilities"])
+    endpoint_lists = [types for types in (public_types, token_types) if isinstance(types, list)]
+    specialized = any(route in types for types in endpoint_lists for route in SPECIALIZED_ROUTES)
+    if capabilities and "text" not in capabilities:
+        result["status"] = "non_text_model"
+    elif specialized:
+        result["status"] = "primary_text_model_unconfirmed"
+    elif not public_types or not capabilities:
+        result["status"] = "metadata_missing"
+    elif result["protocol_evidence"] == "catalogs_disagree_or_incomplete":
+        result["status"] = "metadata_conflict"
+    elif not declared:
+        result["status"] = "historical_only" if "historical_evidence" in result else "endpoint_not_listed"
+    elif client == "claude-code" and not is_fable and not has_claude_tag(entry["tags"]):
+        result["status"] = "claude_family_unconfirmed"
+    else:
+        result["status"] = "candidate" if authenticated else "public_preview"
+    return result
+
+
+def coding_candidates(entries, client, origin, authenticated):
+    models = []
+    for entry in entries:
+        result = coding_check(entry, entry["id"], client, origin, authenticated)
+        if result["status"] in CANDIDATE_STATUSES:
+            models.append({"id": entry["id"], "protocol_evidence": result["protocol_evidence"],
+                           "tool_roundtrip": result["tool_roundtrip"]})
+    return {"client": client, "access": "visible" if authenticated else "unverified", "models": models}
+
+
+def has_claude_tag(tags):
+    if isinstance(tags, str):
+        tags = tags.split(",")
+    return isinstance(tags, list) and any(isinstance(tag, str) and tag.strip().lower() == "claude" for tag in tags)
 
 
 def payload_for(path, model, values, is_image):
@@ -241,6 +322,11 @@ def main():
     listing = commands.add_parser("catalog", help="List Model Square entries and current token access")
     listing.add_argument("--kind", choices=("image", "text", "embedding", "audio"))
     listing.add_argument("--model", help="Exact model ID")
+    check = commands.add_parser("coding-check", help="Check primary models for a client using read-only catalogs")
+    check.add_argument("--client", required=True, choices=CLIENT_ENDPOINT)
+    selection = check.add_mutually_exclusive_group(required=True)
+    selection.add_argument("--model", help="Exact model ID")
+    selection.add_argument("--list", action="store_true", help="List current protocol candidates for this client")
     call = commands.add_parser("call", help="Validate a request, or send once with --execute")
     call.add_argument("--model", required=True)
     call.add_argument("--endpoint", required=True, help="Endpoint name shown in catalog")
@@ -260,6 +346,14 @@ def main():
         if args.command == "call" and not key:
             raise ValueError("Set LTS4AI_API_KEY to use the authenticated catalog and send requests")
         entries = catalog(origin, key)
+        if args.command == "coding-check":
+            if args.list:
+                print(json.dumps(coding_candidates(entries, args.client, origin, bool(key)), ensure_ascii=True, indent=2))
+                return 0
+            entry = next((row for row in entries if row["id"] == args.model), None)
+            result = coding_check(entry, args.model, args.client, origin, bool(key))
+            print(json.dumps(result, ensure_ascii=True, indent=2))
+            return 0 if result["status"] in CANDIDATE_STATUSES else 3
         if args.command == "call":
             return invoke(args, origin, key, entries)
         entries = [row for row in entries if (not args.kind or args.kind in row["capabilities"])

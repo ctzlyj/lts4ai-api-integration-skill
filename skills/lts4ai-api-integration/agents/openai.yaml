@@ -1,4 +1,4 @@
 interface:
   display_name: "LTS4AI API Integration"
-  short_description: "Browse, call, and integrate LTS4AI models"
-  default_prompt: "Use $lts4ai-api-integration to show available LTS4AI image models and help me run or integrate the one I choose."
+  short_description: "Configure coding tools, call and integrate LTS4AI models"
+  default_prompt: "Use $lts4ai-api-integration to check my chosen LTS4AI model and configure my coding tool using free checks."

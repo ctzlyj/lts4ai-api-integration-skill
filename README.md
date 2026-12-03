@@ -1,8 +1,31 @@
 # LTS4AI API Integration Skill
 
-让支持 Agent Skill 的助手从 LTS4AI 模型广场选模型、直接调用，也能把模型接入网站、后端、CLI 或其他应用。
+把本仓库链接、工具名和完整模型 ID 发给能读取 GitHub、修改本机配置的 Agent，即可让它检查兼容性并配置编程工具。仓库也支持从模型广场选模型、直接调用模型和接入应用。
 
-安装后直接发一句话就能开始。选择模型和跑真实请求也可以分开进行。
+## 把模型设为编程工具的主模型
+
+下面这段可直接转发。把示例中的 `Codex CLI` 和 `claude-fable-5-2` 换成自己的工具和模型即可。
+
+```text
+请读取 https://github.com/ctzlyj/lts4ai-api-integration-skill 里的 skills/lts4ai-api-integration/SKILL.md，
+帮我把 LTS4AI 的 claude-fable-5-2 配到本机 Codex CLI。先检查这个完整模型 ID 是否支持客户端所需协议，
+以及我的 LTS4AI_API_KEY 是否有权限。兼容时请实际配置，保留现有登录和其他模型配置，告诉我如何使用和切回。
+如果缺 Key，请告诉我在哪里设置；如果不兼容，请说明原因并保留我的选择。这次只做免费检查。
+```
+
+| 目标 | Agent 会检查什么 | 配置步骤 |
+| --- | --- | --- |
+| Codex CLI | 精确文本模型的 Responses 接口，以及已有的流式、工具调用证据 | [Codex 配置](skills/lts4ai-api-integration/references/codex.md) |
+| Claude Code | Claude 模型身份、Messages 接口、网关认证及后台模型选择 | [Claude Code 配置](skills/lts4ai-api-integration/references/claude-code.md) |
+| OpenCode 等支持自定义 Chat Completions 的客户端 | 文本模型的 Chat Completions 接口、客户端版本和可用的工具调用能力 | [OpenCode 配置与其他客户端](skills/lts4ai-api-integration/references/chat-clients.md) |
+
+例如，`claude-fable-5-2` 有 Codex 通过公网网关与模拟上游完成两轮工具交互的记录；`deepseek-v4.1-flash` 当前公开目录只声明 Chat Completions，适合先查 OpenCode；`gpt-image-2.6` 可以作为 Agent 调用的生图能力。图片、语音和向量等专用模型有各自的用途，不能直接担任编程对话主模型。当前 Key 能看到哪些模型，以只读查询为准。
+
+Agent 可以直接读取本仓库工作，无需先安装 Skill。反复使用时可按下方安装。密钥由使用者放入本机安全环境或客户端凭据存储，不用发给 Agent。
+
+还没选好模型时，可直接说：“读这个仓库，列出我这把 Key 在 Claude Code 可配置的候选模型，让我选，只做免费查询。”Agent 可以在 Skill 目录运行 `python scripts/lts4ai.py coding-check --client claude-code --list`。
+
+## 选择模型、直接调用或接入项目
 
 - **选模型**：「列出我现在能用的 LTS4AI 生图模型，说明哪些支持参考图，让我选一个。」
 - **直接调用**：「用我选的模型生成一张蓝色陶瓷杯的商品图，把原图保存到当前目录。」
@@ -26,9 +49,9 @@ python scripts/lts4ai.py catalog --kind image
 - 在真正调用付费模型前，先完成模拟测试和只读检查。
 - 生图每请求1张，批量任务拆为独立请求；提交上游后成功、失败或超时均按次扣费，不自动重复生成。
 
-当前契约核对日期：**2026-11-18**。已包含 `gpt-image-2.6` 的 Images API 生图/编辑接入说明、长任务与结果保存、按请求收费和重复扣费防护。具体可用模型与价格仍以当前令牌的模型列表和在线价格目录为准。
+编程工具接入说明核对于 **2026-12-03**。具体可用模型、协议声明与价格以当前令牌的模型列表和在线目录为准。
 
-## 第一步：让 Codex 安装 Skill
+## 可选：在 Codex 安装 Skill 以便反复使用
 
 打开 Codex，新建一个任务，把下面整段文字复制发送：
 
@@ -154,6 +177,9 @@ skills/lts4ai-api-integration/
 ├── SKILL.md
 ├── agents/openai.yaml
 ├── references/api-contract.md
+├── references/codex.md
+├── references/claude-code.md
+├── references/chat-clients.md
 ├── references/integration-recipes.md
 ├── references/direct-invocation.md
 ├── scripts/check_lts4ai.py
