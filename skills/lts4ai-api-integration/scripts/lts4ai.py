@@ -40,24 +40,30 @@ FABLE_ALIASES = {
     "claude-fable-5", "claude-fable-5--max", "claude-fable-5-1", "claude-fable-5-1--max",
     "claude-fable-5-2", "claude-fable-5-2--max", "claude-fable-5-2--standard",
 }
-# Historical fixture coverage. Eligibility is always computed from the live catalogs.
-CLAUDE_CODEX_FIXTURE_IDS = FABLE_ALIASES | {
-    "claude-haiku-4-5", "claude-haiku-4-5--max",
-    "claude-haiku-4-5-20251001", "claude-haiku-5-5",
-    "claude-opus-4-5", "claude-opus-4-5-20251101",
-    "claude-opus-4-6", "claude-opus-4-6--max",
-    "claude-opus-4-6--standard", "claude-opus-4-7",
+# Both sets passed the local Codex fixture. Supplier visibility records the exact route on 2026-12-04.
+CLAUDE_CATALOG_VISIBLE_20261204 = {
+    "claude-fable-5--max", "claude-fable-5-1--max",
+    "claude-fable-5-2--max", "claude-fable-5-2--standard",
+    "claude-haiku-4-5--max", "claude-haiku-5-5",
+    "claude-opus-4-6--max", "claude-opus-4-6--standard",
     "claude-opus-4-7--max", "claude-opus-4-7--standard",
-    "claude-opus-4-8", "claude-opus-4-8--max",
-    "claude-opus-4-8--standard", "claude-opus-5",
+    "claude-opus-4-8--max", "claude-opus-4-8--standard",
     "claude-opus-5--max", "claude-opus-5--standard",
-    "claude-opus-5-5", "claude-opus-5-5--max",
-    "claude-opus-5-5--standard", "claude-sonnet-4-5",
-    "claude-sonnet-4-5-20250929", "claude-sonnet-4-6",
+    "claude-opus-5-5--max", "claude-opus-5-5--standard",
     "claude-sonnet-4-6--max", "claude-sonnet-4-6--standard",
-    "claude-sonnet-5", "claude-sonnet-5--max",
-    "claude-sonnet-5--standard", "claude-sonnet-5-5",
+    "claude-sonnet-5--max", "claude-sonnet-5--standard",
     "claude-sonnet-5-5--max", "claude-sonnet-5-5--standard",
+}
+CLAUDE_GROUP_REFUSED_20261204 = {
+    "claude-fable-5", "claude-fable-5-1",
+    "claude-fable-5-2", "claude-haiku-4-5",
+    "claude-haiku-4-5-20251001", "claude-opus-4-5",
+    "claude-opus-4-5-20251101", "claude-opus-4-6",
+    "claude-opus-4-7", "claude-opus-4-8",
+    "claude-opus-5", "claude-opus-5-5",
+    "claude-sonnet-4-5", "claude-sonnet-4-5-20250929",
+    "claude-sonnet-4-6", "claude-sonnet-5",
+    "claude-sonnet-5-5",
 }
 GEMINI_CODEX_CHECKS = {
     "gemini-3.8-flash": "Two live supplier turns returned the tool marker; Codex accepted the recorded final stream on replay.",
@@ -148,8 +154,12 @@ def coding_check(entry, model, client, origin, authenticated):
     is_fable = official and model in FABLE_ALIASES
     if official and client == "codex" and model == "gpt-6.1-sol":
         result["historical_evidence"] = "2026-12-01: ordinary Responses stream completed on LTS4AI"
-    if official and client == "codex" and model in CLAUDE_CODEX_FIXTURE_IDS:
+    if official and client == "codex" and (model in CLAUDE_CATALOG_VISIBLE_20261204 or model in CLAUDE_GROUP_REFUSED_20261204):
         result["tool_roundtrip"] = "2026-12-04: Codex CLI and released gateway code with local simulated Claude Messages"
+        if model in CLAUDE_CATALOG_VISIBLE_20261204:
+            result["last_supplier_check"] = "2026-12-04 09:10 +08:00: exact target visible to its configured supplier credential (catalog GET only)."
+        else:
+            result["last_supplier_check"] = "2026-12-04 09:12 +08:00: supplier denied group access (403) on this route; live inference availability unconfirmed."
     if is_fable and client == "codex":
         result["historical_evidence"] = "2026-12-03: Fable alias included in gateway Responses release"
         if model == "claude-fable-5-2":
@@ -193,8 +203,11 @@ def coding_candidates(entries, client, origin, authenticated, family=None):
             continue
         result = coding_check(entry, entry["id"], client, origin, authenticated)
         if result["status"] in CANDIDATE_STATUSES:
-            models.append({"id": entry["id"], "protocol_evidence": result["protocol_evidence"],
-                           "tool_roundtrip": result["tool_roundtrip"]})
+            candidate = {"id": entry["id"], "protocol_evidence": result["protocol_evidence"],
+                         "tool_roundtrip": result["tool_roundtrip"]}
+            if "last_supplier_check" in result:
+                candidate["last_supplier_check"] = result["last_supplier_check"]
+            models.append(candidate)
     return {"client": client, "access": "visible" if authenticated else "unverified", "models": models}
 
 

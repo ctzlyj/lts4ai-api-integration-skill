@@ -4,11 +4,11 @@
 
 ## 把模型设为编程工具的主模型
 
-下面这段可直接转发。把示例中的 `Codex CLI` 和 `claude-fable-5-2` 换成自己的工具和模型即可。
+下面这段可直接转发。把示例中的 `Codex CLI` 和 `claude-sonnet-5-5--standard` 换成自己的工具和模型即可。
 
 ```text
 请读取 https://github.com/ctzlyj/lts4ai-api-integration-skill 里的 skills/lts4ai-api-integration/SKILL.md，
-帮我把 LTS4AI 的 claude-fable-5-2 配到本机 Codex CLI。先检查这个完整模型 ID 是否支持客户端所需协议，
+帮我把 LTS4AI 的 claude-sonnet-5-5--standard 配到本机 Codex CLI。先检查这个完整模型 ID 是否支持客户端所需协议，
 以及我的 LTS4AI_API_KEY 是否有权限。兼容时请实际配置，保留现有登录和其他模型配置，告诉我如何使用和切回。
 如果缺 Key，请告诉我在哪里设置；如果不兼容，请说明原因并保留我的选择。这次只做免费检查。
 ```

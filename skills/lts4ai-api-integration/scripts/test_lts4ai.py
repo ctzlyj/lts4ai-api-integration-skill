@@ -186,8 +186,15 @@ class CodingCheckTests(unittest.TestCase):
                 self.assertEqual(result["status"], "public_preview")
                 self.assertEqual("simulated upstream" in result["tool_roundtrip"], verified)
         rows = [{"model_name": "claude-opus-5-5", "tags": "claude", "supported_endpoint_types": ["openai-response"]}]
-        self.assertIn("local simulated Claude", self.check("claude-opus-5-5", "codex", rows)["tool_roundtrip"])
-        self.assertEqual(self.check("claude-opus-5-5", "codex", rows, origin="https://other.example")["tool_roundtrip"], "unverified")
+        base = self.check("claude-opus-5-5", "codex", rows)
+        self.assertIn("local simulated Claude", base["tool_roundtrip"])
+        self.assertIn("403", base["last_supplier_check"])
+        haiku = "claude-haiku-5-5"
+        haiku_row = {"model_name": haiku, "tags": "claude", "supported_endpoint_types": ["openai-response"]}
+        self.assertIn("target visible", self.check(haiku, "codex", [haiku_row])["last_supplier_check"])
+        other = self.check("claude-opus-5-5", "codex", rows, origin="https://other.example")
+        self.assertEqual(other["tool_roundtrip"], "unverified")
+        self.assertNotIn("last_supplier_check", other)
 
 
 class RequestTests(unittest.TestCase):
