@@ -43,15 +43,17 @@ remote_compaction = "unsupported"
 python scripts/lts4ai.py coding-check --client codex --list --family claude
 ```
 
-首次配置时，可将[现成的 Claude profile](../assets/lts4ai-claude.config.toml) 复制到用户 Codex 配置目录，保留文件名 `lts4ai-claude.config.toml`。若文件已存在，仅合并需要的设置。它从本机环境读取 `LTS4AI_API_KEY`，默认使用 `claude-sonnet-5-5`。在一次会话中换成 Opus 可用下面的命令；已有上节 `lts4ai` profile 的用户也可以直接用那个 profile 名称。
+首次配置时，可将[现成的 Claude profile](../assets/lts4ai-claude.config.toml) 复制到用户 Codex 配置目录，保留文件名 `lts4ai-claude.config.toml`。若文件已存在，仅合并需要的设置。它从本机环境读取 `LTS4AI_API_KEY`，示例型号为 `claude-sonnet-5-5--standard`。用户指定其他型号时改用其完整 ID。在一次会话中换成 Opus 可用下面的命令；已有上节 `lts4ai` profile 的用户也可以直接用那个 profile 名称。
 
 ```text
-codex --profile lts4ai-claude --model claude-opus-5-5
+codex --profile lts4ai-claude --model claude-opus-5-5--standard
 ```
 
 Codex 仍使用 `wire_api = "responses"`，香港网关将请求转到该型号对应的 Claude Messages 线路，并把工具结果转回 Codex。保留 `web_search = "disabled"`、`model_reasoning_effort = "none"` 和本地压缩设置。工具命名空间、调用 ID 和工具结果均随会话历史传递。核对缓存读取量时使用 Responses 标准字段 `usage.input_tokens_details.cached_tokens`。当前 Claude 桥接不会根据 `prompt_cache_key` 自动生成 Anthropic 的 `cache_control`；模型能调用工具，也可能返回零缓存读取。
 
 2026-12-04 的公开目录中有 39 个 Claude 入口（Haiku 4、Sonnet 11、Opus 17、Fable 7）。使用真实 Codex CLI、已发布的网关代码和本地模拟 Claude 上游，39 个入口都完成了两轮工具调用并返回了工具读取的随机值。该项验收覆盖客户端和网关转换。账号可见性以当前 Key 的目录为准，供应商实时交付需另行核实。
+
+当日 09:10 的供应商只读目录核验覆盖全部现用线路：22 个带 `--max` 或 `--standard` 档位的公开别名在各自线路确认了精确模型可见；17 个无此档位后缀的别名所在分组返回 403，暂不能用这次查询确认实际供应。请保留用户选定的档位，并分别报告本站可见性、模拟验收和真实上游证据。
 
 ## 检查、启动和恢复
 

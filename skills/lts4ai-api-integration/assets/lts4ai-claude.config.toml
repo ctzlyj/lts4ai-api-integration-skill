@@ -1,5 +1,5 @@
 # 将 model 改成当前 LTS4AI Key 可见的完整 Claude 模型 ID。
-model = "claude-sonnet-5-5"
+model = "claude-sonnet-5-5--standard"
 model_provider = "lts4ai"
 model_reasoning_effort = "none"
 web_search = "disabled"

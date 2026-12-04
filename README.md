@@ -25,7 +25,7 @@ Agent 可以直接读取本仓库工作，无需先安装 Skill。反复使用�
 
 还没选好模型时，可直接说：“读这个仓库，列出我这把 Key 在 Claude Code 可配置的候选模型，让我选，只做免费查询。”Agent 可以在 Skill 目录运行 `python scripts/lts4ai.py coding-check --client claude-code --list`。
 
-如果想在 **Codex CLI 中用 Claude 模型**，可直接说：“帮我在 Codex 配好 LTS4AI 的 `claude-sonnet-5-5`，保留原来的设置。”也可以让 Agent 先运行 `python scripts/lts4ai.py coding-check --client codex --list --family claude`，从当前 Key 可见的 Haiku、Sonnet、Opus、Fable 及其档位中选择。[在 Codex 中切换 Claude 模型](skills/lts4ai-api-integration/references/codex.md#在-codex-中使用-claude-系列)
+如果想在 **Codex CLI 中用 Claude 模型**，可直接说：“帮我在 Codex 配好 LTS4AI 的 `claude-sonnet-5-5--standard`，保留原来的设置。”也可以让 Agent 先运行 `python scripts/lts4ai.py coding-check --client codex --list --family claude`，从当前 Key 可见的 Haiku、Sonnet、Opus、Fable 及其档位中选择。[在 Codex 中切换 Claude 模型](skills/lts4ai-api-integration/references/codex.md#在-codex-中使用-claude-系列)
 
 ## 选择模型、直接调用或接入项目
 
