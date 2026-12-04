@@ -52,7 +52,7 @@ class CatalogTests(unittest.TestCase):
 
 
 class CodingCheckTests(unittest.TestCase):
-    def check(self, model, client, rows, visible=None, origin="https://api.lts4ai.com"):
+    def check(self, model, client, rows, visible=None, origin="https://api.lts4ai.com", family=None):
         calls = []
 
         def catalog_get(url, key, timeout):
@@ -66,6 +66,8 @@ class CodingCheckTests(unittest.TestCase):
         env = {"LTS4AI_BASE_URL": origin + "/v1", "LTS4AI_API_KEY": "" if visible is None else "fixture-key"}
         selection = ["--list"] if model is None else ["--model", model]
         argv = ["lts4ai.py", "coding-check", "--client", client, *selection]
+        if family is not None:
+            argv.extend(["--family", family])
         with patch.dict(os.environ, env), patch.object(sys, "argv", argv), \
                 patch.object(lts4ai, "request_json", catalog_get), \
                 patch("urllib.request.build_opener", side_effect=AssertionError("unexpected HTTP request")), \
@@ -81,6 +83,19 @@ class CodingCheckTests(unittest.TestCase):
             self.assertEqual(result["model"], model)
             self.assertEqual(code, 0 if result["status"] in {"candidate", "public_preview"} else 3)
         return result
+
+    def test_codex_list_claude_family_keeps_exact_ids_and_key_scope(self):
+        rows = [
+            {"model_name": "vendor/sonnet--max", "tags": "text, Claude", "supported_endpoint_types": ["openai-response"]},
+            {"model_name": "claude-fable-5-2", "supported_endpoint_types": ["openai-response"]},
+            {"model_name": "vendor/claude-like", "tags": "gemini", "supported_endpoint_types": ["anthropic", "openai-response"]},
+            {"model_name": "inaccessible", "tags": ["claude"], "supported_endpoint_types": ["openai-response"]},
+            {"model_name": "unsupported", "tags": ["claude"], "supported_endpoint_types": ["anthropic"]},
+        ]
+        token = [{"id": row["model_name"]} for row in rows if row["model_name"] != "inaccessible"]
+        result = self.check(None, "codex", rows, token, family="Claude")
+        self.assertEqual([row["id"] for row in result["models"]], ["claude-fable-5-2", "vendor/sonnet--max"])
+        self.assertEqual(result["access"], "visible")
 
     def test_list_candidates_reads_each_catalog_once_and_limits_results_to_token(self):
         rows = [
@@ -170,6 +185,9 @@ class CodingCheckTests(unittest.TestCase):
                 result = self.check(name, client, rows)
                 self.assertEqual(result["status"], "public_preview")
                 self.assertEqual("simulated upstream" in result["tool_roundtrip"], verified)
+        rows = [{"model_name": "claude-opus-5-5", "tags": "claude", "supported_endpoint_types": ["openai-response"]}]
+        self.assertIn("local simulated Claude", self.check("claude-opus-5-5", "codex", rows)["tool_roundtrip"])
+        self.assertEqual(self.check("claude-opus-5-5", "codex", rows, origin="https://other.example")["tool_roundtrip"], "unverified")
 
 
 class RequestTests(unittest.TestCase):

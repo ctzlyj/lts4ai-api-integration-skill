@@ -16,13 +16,14 @@ Use the production base URL `https://api.lts4ai.com/v1` and an LTS4AI API Key in
 ```text
 python scripts/lts4ai.py coding-check --client codex --model "gemini-4-argon"
 python scripts/lts4ai.py coding-check --client codex --list
+python scripts/lts4ai.py coding-check --client codex --list --family claude
 ```
 
 单模型结果中的 `candidate` 表示该 Key 可见且目录协议匹配。`public_preview` 仅供无 Key 预览或准备配置。两者的退出码都是 0，必须读取 JSON 的 `status`。`historical_only` 表示只有旧验收证据，其余未通过状态按字段说明报告，保留当前工作配置。目录查询失败或认证被拒时，先解决对应错误。协议声明、配置成功加载、真实供应商完成工具往返是三种不同的结果。
 
 | 目标 | `--client` | 客户端条件 | 配置指南 |
 | --- | --- | --- | --- |
-| Codex CLI | `codex` | Responses | [Gemini 等文本模型的独立配置与工具调用](references/codex.md) |
+| Codex CLI（包括在 Codex 中使用 Claude 系列） | `codex` | Responses | [配置、切换模型与工具调用](references/codex.md) |
 | Claude Code | `claude-code` | Claude 模型和 Anthropic Messages | [网关认证与主模型选择](references/claude-code.md) |
 | OpenCode 或其他 OpenAI-compatible 聊天客户端 | `chat-completions` | Chat Completions | [OpenCode 与自定义客户端](references/chat-clients.md) |
 

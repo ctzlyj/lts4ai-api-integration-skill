@@ -35,6 +35,24 @@ remote_compaction = "unsupported"
 
 若用户明确要求设为默认，把同样的字段合并到用户级 `config.toml`。先保存旧值，顶层字段位于首个表之前；已有的提供方和键在原处更新，保留其他设置及登录。桌面端或 IDE 能否选择该 profile，按实际客户端确认。
 
+## 在 Codex 中使用 Claude 系列
+
+从 Skill 目录列出当前 Key 可在 Codex 配置的 Claude 型号。完整 ID 可以包含日期、`--max` 或 `--standard`，切换时原样保留。
+
+```text
+python scripts/lts4ai.py coding-check --client codex --list --family claude
+```
+
+首次配置时，可将[现成的 Claude profile](../assets/lts4ai-claude.config.toml) 复制到用户 Codex 配置目录，保留文件名 `lts4ai-claude.config.toml`。若文件已存在，仅合并需要的设置。它从本机环境读取 `LTS4AI_API_KEY`，默认使用 `claude-sonnet-5-5`。在一次会话中换成 Opus 可用下面的命令；已有上节 `lts4ai` profile 的用户也可以直接用那个 profile 名称。
+
+```text
+codex --profile lts4ai-claude --model claude-opus-5-5
+```
+
+Codex 仍使用 `wire_api = "responses"`，香港网关将请求转到该型号对应的 Claude Messages 线路，并把工具结果转回 Codex。保留 `web_search = "disabled"`、`model_reasoning_effort = "none"` 和本地压缩设置。工具命名空间、调用 ID 和工具结果均随会话历史传递。核对缓存读取量时使用 Responses 标准字段 `usage.input_tokens_details.cached_tokens`。当前 Claude 桥接不会根据 `prompt_cache_key` 自动生成 Anthropic 的 `cache_control`；模型能调用工具，也可能返回零缓存读取。
+
+2026-12-04 的公开目录中有 39 个 Claude 入口（Haiku 4、Sonnet 11、Opus 17、Fable 7）。使用真实 Codex CLI、已发布的网关代码和本地模拟 Claude 上游，39 个入口都完成了两轮工具调用并返回了工具读取的随机值。该项验收覆盖客户端和网关转换。账号可见性以当前 Key 的目录为准，供应商实时交付需另行核实。
+
 ## 检查、启动和恢复
 
 2026-12-04 的香港公网验收使用真实 Codex CLI。Argon、Hydrogen 和 3.8 Flash 均通过真实供应商的两轮测试，模型调用了本地 MCP 工具，收到工具结果并返回随机标记。Hydrogen 接续了原首轮流，Flash 的最终回答附带说明，其原包通过了客户端重放。Carbon 的真实线路返回 429，Neon 的同一请求在供应商记录中先限流后超时。这两款通过了模拟上游的工具往返测试，真实供应能力仍需复核。遇到此情况，请保留用户指定的 ID，并说明供应商状态。

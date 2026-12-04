@@ -1,0 +1,17 @@
+# 将 model 改成当前 LTS4AI Key 可见的完整 Claude 模型 ID。
+model = "claude-sonnet-5-5"
+model_provider = "lts4ai"
+model_reasoning_effort = "none"
+web_search = "disabled"
+
+[model_providers.lts4ai]
+name = "LTS4AI"
+base_url = "https://api.lts4ai.com/v1"
+env_key = "LTS4AI_API_KEY"
+wire_api = "responses"
+stream_idle_timeout_ms = 600000
+stream_max_retries = 0
+request_max_retries = 0
+
+[model_providers.lts4ai.capabilities]
+remote_compaction = "unsupported"

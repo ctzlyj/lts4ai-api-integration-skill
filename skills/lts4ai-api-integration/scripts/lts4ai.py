@@ -40,6 +40,25 @@ FABLE_ALIASES = {
     "claude-fable-5", "claude-fable-5--max", "claude-fable-5-1", "claude-fable-5-1--max",
     "claude-fable-5-2", "claude-fable-5-2--max", "claude-fable-5-2--standard",
 }
+# Historical fixture coverage. Eligibility is always computed from the live catalogs.
+CLAUDE_CODEX_FIXTURE_IDS = FABLE_ALIASES | {
+    "claude-haiku-4-5", "claude-haiku-4-5--max",
+    "claude-haiku-4-5-20251001", "claude-haiku-5-5",
+    "claude-opus-4-5", "claude-opus-4-5-20251101",
+    "claude-opus-4-6", "claude-opus-4-6--max",
+    "claude-opus-4-6--standard", "claude-opus-4-7",
+    "claude-opus-4-7--max", "claude-opus-4-7--standard",
+    "claude-opus-4-8", "claude-opus-4-8--max",
+    "claude-opus-4-8--standard", "claude-opus-5",
+    "claude-opus-5--max", "claude-opus-5--standard",
+    "claude-opus-5-5", "claude-opus-5-5--max",
+    "claude-opus-5-5--standard", "claude-sonnet-4-5",
+    "claude-sonnet-4-5-20250929", "claude-sonnet-4-6",
+    "claude-sonnet-4-6--max", "claude-sonnet-4-6--standard",
+    "claude-sonnet-5", "claude-sonnet-5--max",
+    "claude-sonnet-5--standard", "claude-sonnet-5-5",
+    "claude-sonnet-5-5--max", "claude-sonnet-5-5--standard",
+}
 GEMINI_CODEX_CHECKS = {
     "gemini-3.8-flash": "Two live supplier turns returned the tool marker; Codex accepted the recorded final stream on replay.",
     "gemini-4-argon": "Codex CLI completed two live supplier turns and returned the tool marker.",
@@ -129,6 +148,8 @@ def coding_check(entry, model, client, origin, authenticated):
     is_fable = official and model in FABLE_ALIASES
     if official and client == "codex" and model == "gpt-6.1-sol":
         result["historical_evidence"] = "2026-12-01: ordinary Responses stream completed on LTS4AI"
+    if official and client == "codex" and model in CLAUDE_CODEX_FIXTURE_IDS:
+        result["tool_roundtrip"] = "2026-12-04: Codex CLI and released gateway code with local simulated Claude Messages"
     if is_fable and client == "codex":
         result["historical_evidence"] = "2026-12-03: Fable alias included in gateway Responses release"
         if model == "claude-fable-5-2":
@@ -158,16 +179,18 @@ def coding_check(entry, model, client, origin, authenticated):
         result["status"] = "metadata_conflict"
     elif not declared:
         result["status"] = "historical_only" if "historical_evidence" in result else "endpoint_not_listed"
-    elif client == "claude-code" and not is_fable and not has_claude_tag(entry["tags"]):
+    elif client == "claude-code" and not matches_family(entry, "claude", origin):
         result["status"] = "claude_family_unconfirmed"
     else:
         result["status"] = "candidate" if authenticated else "public_preview"
     return result
 
 
-def coding_candidates(entries, client, origin, authenticated):
+def coding_candidates(entries, client, origin, authenticated, family=None):
     models = []
     for entry in entries:
+        if family and not matches_family(entry, family, origin):
+            continue
         result = coding_check(entry, entry["id"], client, origin, authenticated)
         if result["status"] in CANDIDATE_STATUSES:
             models.append({"id": entry["id"], "protocol_evidence": result["protocol_evidence"],
@@ -175,10 +198,13 @@ def coding_candidates(entries, client, origin, authenticated):
     return {"client": client, "access": "visible" if authenticated else "unverified", "models": models}
 
 
-def has_claude_tag(tags):
+def matches_family(entry, family, origin):
+    if family == "claude" and origin == service_origin(DEFAULT_BASE_URL) and entry["id"] in FABLE_ALIASES:
+        return True
+    tags = entry["tags"]
     if isinstance(tags, str):
         tags = tags.split(",")
-    return isinstance(tags, list) and any(isinstance(tag, str) and tag.strip().lower() == "claude" for tag in tags)
+    return isinstance(tags, list) and any(isinstance(tag, str) and tag.strip().lower() == family for tag in tags)
 
 
 def payload_for(path, model, values, is_image):
@@ -333,6 +359,7 @@ def main():
     listing.add_argument("--model", help="Exact model ID")
     check = commands.add_parser("coding-check", help="Check primary models for a client using read-only catalogs")
     check.add_argument("--client", required=True, choices=CLIENT_ENDPOINT)
+    check.add_argument("--family", help="Filter --list by exact catalog tag, for example claude")
     selection = check.add_mutually_exclusive_group(required=True)
     selection.add_argument("--model", help="Exact model ID")
     selection.add_argument("--list", action="store_true", help="List current protocol candidates for this client")
@@ -346,6 +373,10 @@ def main():
     call.add_argument("--timeout", type=float)
     call.add_argument("--execute", action="store_true", help="Send one potentially billable inference request")
     args = parser.parse_args()
+    if args.command == "coding-check" and args.family is not None:
+        args.family = args.family.strip().lower()
+        if not args.list or not args.family:
+            parser.error("--family requires --list and a nonempty catalog tag")
     base = os.environ.get("LTS4AI_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
     key = os.environ.get("LTS4AI_API_KEY") or None
     try:
@@ -357,7 +388,7 @@ def main():
         entries = catalog(origin, key)
         if args.command == "coding-check":
             if args.list:
-                print(json.dumps(coding_candidates(entries, args.client, origin, bool(key)), ensure_ascii=True, indent=2))
+                print(json.dumps(coding_candidates(entries, args.client, origin, bool(key), args.family), ensure_ascii=True, indent=2))
                 return 0
             entry = next((row for row in entries if row["id"] == args.model), None)
             result = coding_check(entry, args.model, args.client, origin, bool(key))
