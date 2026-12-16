@@ -17,6 +17,7 @@ import urllib.parse
 import urllib.request
 from uuid import uuid4
 
+import lts4ai_video
 from check_lts4ai import DEFAULT_BASE_URL, NoRedirect, model_records, request_json, service_origin
 
 
@@ -27,6 +28,7 @@ ROUTES = {
     "gemini": "/v1beta/models/{model}:generateContent",
     "image-generation": "/v1/images/generations",
     "image-edit": "/v1/images/edits",
+    "openai-video": lts4ai_video.ROOT,
     "embeddings": "/v1/embeddings",
     "speech": "/v1/audio/speech",
     "transcription": "/v1/audio/transcriptions",
@@ -117,7 +119,9 @@ def catalog(origin, key):
         endpoints = endpoints_for(name, row, routes)
         is_image = row.get("image_request_billing") == "submitted_attempt" or bool(IMAGE_ROUTES & endpoints.keys())
         capabilities = ["image"] if is_image else []
-        if not is_image and {"openai", "openai-response", "anthropic", "gemini"} & endpoints.keys():
+        if "openai-video" in endpoints:
+            capabilities.append("video")
+        elif not is_image and {"openai", "openai-response", "anthropic", "gemini"} & endpoints.keys():
             capabilities.append("text")
         if "embeddings" in endpoints:
             capabilities.append("embedding")
@@ -179,7 +183,9 @@ def coding_check(entry, model, client, origin, authenticated):
     capabilities = set(entry["capabilities"])
     endpoint_lists = [types for types in (public_types, token_types) if isinstance(types, list)]
     specialized = any(route in types for types in endpoint_lists for route in SPECIALIZED_ROUTES)
-    if capabilities and "text" not in capabilities:
+    if "video" in capabilities and declared:
+        result["status"] = "primary_text_model_unconfirmed"
+    elif capabilities and "text" not in capabilities:
         result["status"] = "non_text_model"
     elif specialized:
         result["status"] = "primary_text_model_unconfirmed"
@@ -301,6 +307,15 @@ def invoke(args, origin, key, entries):
     selected = next((entry for entry in entries if entry["id"] == args.model), None)
     if not selected or args.endpoint not in selected["endpoints"]:
         raise ValueError("This exact model and endpoint pair is unavailable to the configured key")
+    if args.endpoint == "openai-video":
+        if args.file or args.save_image or args.timeout is not None:
+            raise ValueError("请使用 video 子命令和 JSON 参数，视频下载使用原任务号")
+        args.action = "submit"
+        return lts4ai_video.run(args, origin, key, entries)
+    if selected["endpoints"][args.endpoint].startswith(("/v1/videos", "/v1/video/")):
+        raise ValueError("请通过 openai-video 端点提交视频任务")
+    if args.order or args.max_points is not None:
+        raise ValueError("--order 和 --max-points 仅适用于 openai-video")
     is_image = "image" in selected["capabilities"]
     source = sys.stdin if args.payload == "-" else Path(args.payload)
     values = json.load(source) if source is sys.stdin else json.loads(source.read_text(encoding="utf-8"))
@@ -368,7 +383,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     listing = commands.add_parser("catalog", help="List Model Square entries and current token access")
-    listing.add_argument("--kind", choices=("image", "text", "embedding", "audio"))
+    listing.add_argument("--kind", choices=("image", "text", "embedding", "audio", "video"))
     listing.add_argument("--model", help="Exact model ID")
     check = commands.add_parser("coding-check", help="Check primary models for a client using read-only catalogs")
     check.add_argument("--client", required=True, choices=CLIENT_ENDPOINT)
@@ -385,6 +400,9 @@ def main():
     call.add_argument("--save-image", type=Path, help="New file for decoded original image bytes")
     call.add_argument("--timeout", type=float)
     call.add_argument("--execute", action="store_true", help="Send one potentially billable inference request")
+    call.add_argument("--order", help="openai-video 业务订单号")
+    call.add_argument("--max-points", type=float, help="openai-video 允许的最高报价")
+    lts4ai_video.register(commands)
     args = parser.parse_args()
     if args.command == "coding-check" and args.family is not None:
         args.family = args.family.strip().lower()
@@ -396,9 +414,13 @@ def main():
         origin = service_origin(base)
         if base not in {origin, origin + "/v1"}:
             raise ValueError("LTS4AI_BASE_URL must be the service origin or end in /v1")
-        if args.command == "call" and not key:
+        if args.command == "video" and args.action in ("status", "download"):
+            return lts4ai_video.run(args, origin, key)
+        if args.command in ("call", "video") and not key:
             raise ValueError("Set LTS4AI_API_KEY to use the authenticated catalog and send requests")
         entries = catalog(origin, key)
+        if args.command == "video":
+            return lts4ai_video.run(args, origin, key, entries)
         if args.command == "coding-check":
             if args.list:
                 print(json.dumps(coding_candidates(entries, args.client, origin, bool(key), args.family), ensure_ascii=True, indent=2))

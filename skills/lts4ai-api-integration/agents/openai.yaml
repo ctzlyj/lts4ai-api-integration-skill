@@ -1,4 +1,4 @@
 interface:
   display_name: "LTS4AI API Integration"
-  short_description: "Configure coding tools, call and integrate LTS4AI models"
-  default_prompt: "Use $lts4ai-api-integration to check my chosen LTS4AI model and configure my coding tool using free checks."
+  short_description: "配置编程工具，调用 LTS4AI 文本、生图和异步视频接口"
+  default_prompt: "使用 $lts4ai-api-integration 检查我选择的模型与客户端是否兼容，或为视频任务查询积分报价，先不生成。"

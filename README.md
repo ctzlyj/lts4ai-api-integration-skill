@@ -19,7 +19,7 @@
 | Claude Code | Claude 模型身份、Messages 接口、网关认证及后台模型选择 | [Claude Code 配置](skills/lts4ai-api-integration/references/claude-code.md) |
 | OpenCode 等支持自定义 Chat Completions 的客户端 | 文本模型的 Chat Completions 接口、客户端版本和可用的工具调用能力 | [OpenCode 配置与其他客户端](skills/lts4ai-api-integration/references/chat-clients.md) |
 
-例如，想在 Codex 使用 Gemini，可以直接让 Agent “按这个仓库把 `gemini-4-argon` 配到 Codex CLI”。Gemini、Claude 和通过 Chat Completions 转换的文本模型有独立 profile 示例。图片、语音和向量等专用模型有各自的接口；`gpt-image-2.6` 可作为生图工具。当前 Key 的模型清单可用只读命令查询。
+例如，想在 Codex 使用 Gemini，可以直接让 Agent “按这个仓库把 `gemini-4-argon` 配到 Codex CLI”。Gemini、Claude 和通过 Chat Completions 转换的文本模型有独立 profile 示例。图片、视频、语音和向量等专用模型有各自的接口；`gpt-image-2.6` 可作为生图工具。当前 Key 的模型清单可用只读命令查询。
 
 Agent 可以直接读取本仓库工作，无需先安装 Skill。反复使用时可按下方安装。密钥由使用者放入本机安全环境或客户端凭据存储，不用发给 Agent。
 
@@ -31,20 +31,34 @@ Agent 可以直接读取本仓库工作，无需先安装 Skill。反复使用�
 
 - **选模型**：「列出我现在能用的 LTS4AI 生图模型，说明哪些支持参考图，让我选一个。」
 - **直接调用**：「用我选的模型生成一张蓝色陶瓷杯的商品图，把原图保存到当前目录。」
+- **视频报价**：「列出我能调用的视频模型。用 minimax-h3 查一下 15 秒、768p、竖屏需要多少积分，先不要生成。」
 - **接入网站**：「给我的网站接入 LTS4AI。网页用下拉框选生图模型，Key 放服务端，接入验证先跑模拟请求。」
 
 通用 Agent 可以读取 [SKILL.md](skills/lts4ai-api-integration/SKILL.md)，使用随 Skill 提供的 Python 3.10+ 脚本或本身的 HTTP 工具。真实调用需要 LTS4AI API Key。配置到运行环境的 `LTS4AI_API_KEY` 后，下面的命令可以立即查询：
 
 ```text
 python scripts/lts4ai.py catalog --kind image
+python scripts/lts4ai.py catalog --kind video
 ```
 
 命令从 Skill 目录执行。没有 Key 时也可预览公开模型。真实调用、图片编辑和保存原图示例见[直接调用指南](skills/lts4ai-api-integration/references/direct-invocation.md)。
 
+## 生成视频与取回原片
+
+[视频调用指南](skills/lts4ai-api-integration/references/video.md)包含文生视频、MiniMax H3 首帧、普通参考图、按规格报价和 MP4 下载示例。已有任务可直接用原密钥和任务号续查，无需重新生成。
+
+在 Skill 目录把 `{"prompt":"夕阳下的海面，镜头缓缓向前","seconds":5,"resolution":"768p","ratio":"9:16"}` 保存为 `video.json`。以下命令只查询报价，不创建任务。
+
+```bash
+python scripts/lts4ai.py video quote --model minimax-h3 --payload video.json
+```
+
+使用 `video submit` 时，只有加上 `--execute` 和唯一业务订单号 `--order` 才会创建任务。提交后保存返回的 `id`，用 `video status` 查进度，用 `video download` 取回文件。即使已扣费或显示 100%，也要等任务状态为 `completed`。取回文件失败时继续查原单。
+
 ## 它能做什么
 
 - 通过 `https://api.lts4ai.com/v1` 接入 LTS4AI。
-- 按当前模型声明的能力选择 Responses、Chat Completions 或图片接口；不会因为网关有某条路由就假设所有模型都支持它。
+- 按当前模型声明的能力选择 Responses、Chat Completions、图片或视频接口；不会因为网关有某条路由就假设所有模型都支持它。
 - 根据你选择的模型完成接入，不偷偷替换模型。
 - 从 LTS4AI 动态读取可用模型，避免把未来模型写死在代码里。
 - 把真实 API Token 保存在服务端，不暴露给网页浏览器或客户端用户。
@@ -90,7 +104,7 @@ LTS4AI_API_KEY=
 完成 Token 配置后，把下面这段话复制给 Codex：
 
 ```text
-请使用 $lts4ai-api-integration，只读获取当前 Token 可用的 LTS4AI 模型列表，并按文本、图片、Embedding、音频分类展示给我选择。不要调用任何模型，不要产生付费请求。
+请使用 $lts4ai-api-integration，只读获取当前 Token 可用的 LTS4AI 模型列表，并按文本、图片、视频、Embedding、音频分类展示给我选择。不要调用任何模型，不要产生付费请求。
 ```
 
 看到列表后，记下你想使用的完整模型 ID。模型 ID 中如果有 `/`，必须完整保留。
@@ -184,6 +198,8 @@ skills/lts4ai-api-integration/
 ├── references/chat-clients.md
 ├── references/integration-recipes.md
 ├── references/direct-invocation.md
+├── references/video.md
+├── scripts/lts4ai_video.py
 ├── scripts/check_lts4ai.py
 └── scripts/lts4ai.py
 ```

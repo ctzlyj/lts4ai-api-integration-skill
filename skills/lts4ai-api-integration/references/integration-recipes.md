@@ -185,6 +185,10 @@ image = client.with_options(timeout=570.0, max_retries=0).images.generate(
 
 Run image work in a durable application task when the hosting platform cannot hold a long connection. Save the task ID before submission and preserve returned images on completion. Do not automatically repeat generation after timeout, cancellation or download failure: the original request can still be charged and can still complete.
 
+## 异步视频接入
+
+按[视频调用指南](video.md)将报价、创建、查询、下载拆成独立步骤。后端将应用用户、业务订单号、请求摘要、密钥引用与任务号关联。先持久化订单，再发一次创建请求。客户端断开后，后台仍按原任务号查单。将已结算和文件就绪分别展示，不能因为文件暂不可用就再次收费或生成。媒体由服务端鉴权后转发，支持原始字节下载；不要给用户成片额外叠加平台角标，保留原始来源信息。
+
 ## Test Matrix
 
 | Scenario | Expected behavior |
@@ -197,6 +201,9 @@ Run image work in a durable application task when the hosting platform cannot ho
 | Timeout/cancellation | Propagates cancellation and closes the response; does not claim provider cancellation or no charge |
 | Image batch | Sends independent `n: 1` requests, retaining each task's result and failure separately |
 | Image failure/unknown outcome | Does not automatically repeat generation or assume a refund |
+| Video quote over budget | No creation request |
+| Video charged, file pending | Poll the same task. Do not submit again. |
+| Video download interrupted | Preserve task ID. Retry only the authenticated download. |
 | Malformed stream event | Fails safely without exposing headers or secrets |
 
 After mocked tests pass, run the read-only checker. Run one minimal paid inference only when the user explicitly authorizes it and identifies the model.

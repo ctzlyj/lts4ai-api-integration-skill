@@ -1,6 +1,6 @@
 ---
 name: lts4ai-api-integration
-description: Configure a selected LTS4AI model in Codex CLI, Claude Code, OpenCode, or another coding client after checking exact model, protocol and key access. Also discover and call Model Square models or integrate text, images, streaming and model selection into applications.
+description: Configure a selected LTS4AI model in Codex CLI, Claude Code, OpenCode, or another coding client after checking exact model, protocol and key access. Also discover and call Model Square models or integrate text, images, asynchronous video generation, video quotes, job status, MP4 downloads and streaming into applications.
 ---
 
 # LTS4AI models
@@ -27,19 +27,25 @@ python scripts/lts4ai.py coding-check --client codex --list --family claude
 | Claude Code | `claude-code` | Claude 模型和 Anthropic Messages | [网关认证与主模型选择](references/claude-code.md) |
 | OpenCode 或其他 OpenAI-compatible 聊天客户端 | `chat-completions` | Chat Completions | [OpenCode 与自定义客户端](references/chat-clients.md) |
 
-打开对应指南，按用户请求实际写入配置，保留其他提供方、登录和用户已有改动。密钥留在本机环境或凭据存储里，不进入聊天、命令参数或版本库。如果组合不兼容，指出缺的是哪项能力，给出能使用**同一模型**的客户端或专用接口。生图、音频和向量模型可通过各自的 API 作为辅助工具。换模型或换工具由用户决定。只有只读权限的 Agent 应给出可直接应用的配置，并说明尚待写入。
+打开对应指南，按用户请求实际写入配置，保留其他提供方、登录和用户已有改动。密钥留在本机环境或凭据存储里，不进入聊天、命令参数或版本库。如果组合不兼容，指出缺的是哪项能力，给出能使用**同一模型**的客户端或专用接口。生图、视频、音频和向量模型可通过各自的 API 作为辅助工具。换模型或换工具由用户决定。只有只读权限的 Agent 应给出可直接应用的配置，并说明尚待写入。
 
 用配置解析器或客户端的只读命令核对配置，交付时说明生效范围、启用方式、如何切回以及已验证到哪一步。发送提示词和自动工具循环可能产生多次计费，真实测试按用户当次授权与预算执行。
 
 ## Choose a model
 
-1. Run `python scripts/lts4ai.py catalog --kind image` for image choices, `--kind text` for text, or omit the filter for all models. The command combines the Model Square's `GET /api/pricing` and the key's authenticated `GET /v1/models`. With no key it previews the public catalog and reports access as unverified. A model granted to the key but missing compatible endpoint data stays listed. Resolve its API contract before calling it.
+1. Run `python scripts/lts4ai.py catalog --kind image` for image choices, `--kind text` for text, `--kind video` for video, or omit the filter for all models. The command combines the Model Square's `GET /api/pricing` and the key's authenticated `GET /v1/models`. With no key it previews the public catalog and reports access as unverified. A model granted to the key but missing compatible endpoint data stays listed. Resolve its API contract before calling it.
 2. If the user supplied an ID, validate it with `catalog --model EXACT_ID` and retain it exactly, including prefixes. Otherwise offer relevant accessible choices. For images, distinguish generation, editing, reference-image support, and the exact endpoint. Show size and price only if verified. Do not silently switch models or default to an expensive model.
 3. If a key is missing, continue public discovery or project setup and tell the user where to configure the secret. They can sign in to LTS4AI and open API Tokens to copy their initial token or create an app-specific token. Never ask them to paste a key into chat, put it in a URL, or expose it to browser code.
 
+## 生成视频、查单和下载
+
+视频请求先读[视频调用指南](references/video.md)。用 `catalog --kind video` 确认 `openai-video` 入口和精确 ID。按秒与按次入口分别核对。使用 `video quote --model EXACT_ID --payload video.json` 获取所选规格的积分，不能用列表默认价推算。仅报价不创建任务。
+
+有真实生成授权时，使用 `video submit`、原始参数、唯一的 `--order` 和 `--execute`。按适用的预算设置 `--max-points`。保存 `id`，使用原密钥运行 `video status --task ID` 和 `video download --task ID --wait 1200 --output result.mp4`。已扣费或进度 100% 都可能仍在取回文件。等到 `completed` 再下载，超时、响应丢失或下载失败时保留原单，禁止换号重发。
+
 ## Call from an agent
 
-Read [direct invocation](references/direct-invocation.md). Use `python scripts/lts4ai.py call --model EXACT_ID --endpoint ENDPOINT --payload request.json` to verify the selected pair and prepare the request. Add `--execute` only when the user has asked for a real call or given a budget that covers it. A request for integration, installation, or connectivity checks alone does not authorize billed inference. The command sends one inference POST per execution without redirects or automatic retries.
+Read [direct invocation](references/direct-invocation.md). For non-video requests, use `python scripts/lts4ai.py call --model EXACT_ID --endpoint ENDPOINT --payload request.json` to verify the selected pair and prepare the request. Add `--execute` only when the user has asked for a real call or given a budget that covers it. A request for integration, installation, or connectivity checks alone does not authorize billed inference. With `--execute`, the command sends one inference POST without redirects or automatic retries.
 
 Use the request schema for the selected endpoint. For example, an Images request uses `prompt` and `n: 1`, while a native Gemini request uses `contents`. Prefer saving image bytes or the raw result to a file and returning the resulting artifact. Reference images go through the matching edit or native input schema. Preserve the request ID after an ambiguous failure. Do not regenerate to recover a lost response.
 

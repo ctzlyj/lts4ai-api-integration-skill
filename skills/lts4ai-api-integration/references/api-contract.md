@@ -34,6 +34,10 @@ Use a token created for the application with the least practical scope and budge
 | Response compaction | `POST /v1/responses/compact` |
 | Image generation | `POST /v1/images/generations` |
 | Image editing | `POST /v1/images/edits` |
+| Video quote | `POST /v1/videos/quote` |
+| Video creation | `POST /v1/videos` with `Idempotency-Key` |
+| Video task | `GET /v1/videos/{id}` |
+| Original video | `GET /v1/videos/{id}/content` |
 | Embeddings | `POST /v1/embeddings` |
 | Speech | `POST /v1/audio/speech` |
 | Transcription | `POST /v1/audio/transcriptions` |
@@ -60,9 +64,11 @@ Do not scrape UI labels or copy a static catalog into source. Without a key the 
 - Keep Chat Completions when the existing application already uses its message schema or its library does not support Responses.
 - Do not translate between schemas unless the target application requires it; the fields and streaming events are not interchangeable.
 - Use image endpoints only for models confirmed to support image generation or editing.
+- For `openai-video`, follow the [video lifecycle](video.md). Keep a durable order ID, a task ID and the original credential binding on the server. Existing tasks remain queryable independently of discovery. Never treat a video as a coding model.
 
 ## Pricing and Billing
 
+- For video, use the authenticated free quote with the exact JSON payload before submission. The catalog displays a default example. Track the returned `points` and `billing_status` independently of progress and delivery. Image billing rules do not apply.
 - Read model pricing from the public `GET /api/pricing` catalog. It requires no authentication and exposes per-model fields such as `model_name`, `quota_type`, `model_ratio`, `completion_ratio`, `enable_groups`, and `supported_endpoint_types`. Expression-billed models additionally expose `billing_mode` and `billing_expr`. Do not derive a price from a model name or description.
 - Inspect `billing_mode` and `billing_expr` before interpreting `quota_type`; expression billing can coexist with `quota_type: 0` and does not necessarily mean token billing. Text prices may depend on input/output/cache usage. Image requests use fixed per-request prices or pixel-tier expressions, independent of usage tokens.
 - `billing_expr` is authoritative for expression-billed models. Treat it as opaque configuration: evaluate or display it server-side, do not port the current expression constants into client code, and re-read the catalog when prices change instead of caching forever.
@@ -76,7 +82,7 @@ Do not scrape UI labels or copy a static catalog into source. Without a key the 
 - Treat `401`/`403` as credential or permission problems; do not retry.
 - Treat `400`/`404` model errors as model/endpoint configuration problems; refresh the model list and report clearly.
 - Treat `429` as rate or quota pressure. Honor `Retry-After` when present, but bound retries and avoid silently multiplying paid requests.
-- Treat `5xx` as transient only when the target application's retry policy permits it. Avoid automatic retries for a paid non-idempotent request unless duplicate charging is acceptable.
+- Treat `5xx` as transient only when the target application's retry policy permits it. Do not automatically retry a paid creation request. For video, resume the original task by ID.
 - Generate an application request ID for tracing, but never include the API key or full sensitive prompt in logs.
 - Return a stable application error shape to browsers; keep sanitized upstream details only in protected server logs.
 
