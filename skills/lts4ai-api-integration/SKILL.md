@@ -39,7 +39,7 @@ python scripts/lts4ai.py coding-check --client codex --list --family claude
 
 ## 生成视频、查单和下载
 
-视频请求先读[视频调用指南](references/video.md)。用 `catalog --kind video` 确认 `openai-video` 入口和精确 ID。按秒与按次入口分别核对。使用 `video quote --model EXACT_ID --payload video.json` 获取所选规格的积分，不能用列表默认价推算。仅报价不创建任务。
+视频请求先读[视频调用指南](references/video.md)。用 `catalog --kind video` 确认 `openai-video` 入口和精确 ID。按秒与按次入口分别核对。通过 `GET /v1/videos/catalog` 查看各档时长、画质、首尾帧及多素材参考限制。按次同价时优先遵从用户指定时长；追求最长素材时比较同档最长时长的报价。使用 `video quote --model EXACT_ID --payload video.json` 获取所选规格的积分，不能用列表默认价推算。仅报价不创建任务。
 
 有真实生成授权时，使用 `video submit`、原始参数、唯一的 `--order` 和 `--execute`。按适用的预算设置 `--max-points`。保存 `id`，使用原密钥运行 `video status --task ID` 和 `video download --task ID --wait 1200 --output result.mp4`。已扣费或进度 100% 都可能仍在取回文件。等到 `completed` 再下载，超时、响应丢失或下载失败时保留原单，禁止换号重发。
 

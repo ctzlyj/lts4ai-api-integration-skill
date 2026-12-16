@@ -45,7 +45,7 @@ python scripts/lts4ai.py catalog --kind video
 
 ## 生成视频与取回原片
 
-[视频调用指南](skills/lts4ai-api-integration/references/video.md)包含文生视频、MiniMax H3 首帧、普通参考图、按规格报价和 MP4 下载示例。已有任务可直接用原密钥和任务号续查，无需重新生成。
+[视频调用指南](skills/lts4ai-api-integration/references/video.md)包含文生视频、首尾帧、多图与音视频参考、按规格报价和 MP4 下载示例。已有任务可直接用原密钥和任务号续查，无需重新生成。
 
 在 Skill 目录把 `{"prompt":"夕阳下的海面，镜头缓缓向前","seconds":5,"resolution":"768p","ratio":"9:16"}` 保存为 `video.json`。以下命令只查询报价，不创建任务。
 

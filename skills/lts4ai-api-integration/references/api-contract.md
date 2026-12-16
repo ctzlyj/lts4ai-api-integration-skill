@@ -34,6 +34,7 @@ Use a token created for the application with the least practical scope and budge
 | Response compaction | `POST /v1/responses/compact` |
 | Image generation | `POST /v1/images/generations` |
 | Image editing | `POST /v1/images/edits` |
+| Public video capabilities and per-tier prices | `GET /v1/videos/catalog` |
 | Video quote | `POST /v1/videos/quote` |
 | Video creation | `POST /v1/videos` with `Idempotency-Key` |
 | Video task | `GET /v1/videos/{id}` |

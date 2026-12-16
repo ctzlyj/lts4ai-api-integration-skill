@@ -25,11 +25,35 @@ python scripts/lts4ai.py catalog --kind video
 python scripts/lts4ai.py video quote --model minimax-h3 --payload video.json
 ```
 
-报价只调用目录和 `POST /v1/videos/quote`，不会创建任务。返回 `quote.points`（积分）、`billing`（`per_second` 或 `per_request`）、实际规格和 `generation_sent: false`。模型广场的列表价按默认规格展示。请用真实参数报价，不从列表价推算不同分辨率或时长。报价不锁价，也不保证请求一定被受理。
+报价只调用目录和 `POST /v1/videos/quote`，不会创建任务。返回 `quote.points`（积分）、`billing`（`per_second` 或 `per_request`）、实际规格和 `generation_sent: false`。模型广场标注每秒或每次的积分。`GET /v1/videos/catalog` 返回按完整 ID 索引的 `models`，含 `billing`、`default_resolution` 和各档 `tiers`。先与当前 Key 可见的模型取交集。每一档提供 `resolution`、`min_seconds`、`max_seconds`、`points` 和 `available`。按秒时档位积分是单秒价，按次时是单条价。展示与最终确认都应按所选参数查询报价，报价不锁价，也不保证任务一定受理。
 
-- `--model` 指定模型，脚本将其写入 JSON。同名字段已存在时必须完全一致。`--payload -` 从标准输入读取。
-- `prompt` 必填，最多 1500 个字符。时长使用整数 `seconds` 或 `duration`，默认 5 秒。画幅使用 `ratio` 或 `aspect_ratio`，可选 `9:16` 和 `16:9`，默认竖屏。不要同时给一组别名。`resolution` 省略时使用该入口的默认画质。
-- MiniMax H3 可使用单张首帧 `input_reference` 或单张普通参考图 `reference_image`，二选一，值为受支持的 HTTPS 图片地址。首帧用于开场构图，普通参考图用于指引内容。当前支持的外部域为 `gw.alicdn.com` 或 `img.alicdn.com`，路径须以 `/bao/uploaded/` 开头，且不带查询串。只用获准公开的图片，不传本地路径、私有签名地址或 Base64，不擅自将用户图片上传至公开图床。其他视频入口按文生视频处理，除非当前接口明确支持更多输入。
+- `--model` 指定完整调用名，脚本将其写入 JSON。同名字段已存在时必须完全一致。`--payload -` 从标准输入读取。JSON 请求体上限 256 KiB。
+- 提示词只提供一次，可用顶层 `prompt` 或 `content` 中的一项 `text`。默认最多 1500 个字符，`seedance-2.0-fast-per-call` 最多 15000 个字符。
+- 时长选整数 `seconds` 或 `duration`，默认 5 秒。画幅使用 `ratio` 或 `aspect_ratio`，默认 `9:16`，也支持 `16:9`。MiniMax H3 与 Seedance 2.0 Fast 按次入口另支持 `1:1`、`4:3`、`3:4`、`21:9`，H3 还支持 `adaptive`。不要同时给一组别名。`resolution` 省略时使用该入口的默认画质。
+- 按次入口在同一画质下时长不改变报价。优先满足用户指定的时长。若用户目标是用固定费用获得最长素材，可比较同档短片与最长时长的报价；若用户要求等长对比，按其指定的统一时长。按秒入口不要擅自延长。
+
+## 首尾帧与多素材
+
+只用获得授权、可直接下载的公开 HTTPS 素材链接。不传本地路径、私有令牌或 Base64。不要擅自上传用户的本地文件。
+
+- 单张首帧可用 `input_reference`，也可用 `first_frame_image` 和可选的 `last_frame_image`。尾帧需要首帧。首尾帧不能和普通参考素材混用。
+- 单张普通参考图使用 `reference_image`。多项素材使用有序 `content` 数组，角色为 `reference_image`、`reference_video` 和 `reference_audio`，对应类型为 `image_url`、`video_url` 和 `audio_url`。不混用单图简写和多参考素材。
+- 各入口支持的种类、数量、总时长、画质及组合限制不同，先看 `models[完整ID].summary`，再用相同请求报价。通过报价只表示参数初检通过。素材可访问性、实际大小、时长、内容和出片结果还需生成服务核验。
+
+例如，用 `seedance-2.0` 参考两张图。请将示例地址换成实际的公开素材链接。
+
+```json
+{
+  "seconds": 5,
+  "resolution": "720p",
+  "ratio": "9:16",
+  "content": [
+    {"type": "text", "text": "将@图片1中的茶杯放到@图片2的木桌上，镜头缓慢推近。"},
+    {"type": "image_url", "role": "reference_image", "image_url": {"url": "https://example.org/cup.jpg"}},
+    {"type": "image_url", "role": "reference_image", "image_url": {"url": "https://example.org/table.jpg"}}
+  ]
+}
+```
 
 ## 授权后创建一次
 

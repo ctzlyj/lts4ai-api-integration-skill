@@ -57,14 +57,34 @@ def _payload(args):
     if not isinstance(obj, dict) or obj.get("model", args.model) != args.model:
         raise ValueError("请检查 JSON 对象和完整模型 ID")
     obj["model"] = args.model
-    if not isinstance(obj.get("prompt"), str) or not obj["prompt"].strip():
-        raise ValueError("缺少视频提示词 prompt")
-    for a, b in (("seconds", "duration"), ("ratio", "aspect_ratio"), ("input_reference", "reference_image")):
+    content = obj.get("content", [])
+    if not isinstance(content, list) or ("content" in obj and not content):
+        raise ValueError("content 应为非空数组")
+    if not all(isinstance(item, dict) for item in content):
+        raise ValueError("content 中的每一项须为对象")
+    texts = [item.get("text") for item in content if item.get("type") == "text"]
+    if "prompt" in obj:
+        texts.append(obj["prompt"])
+    if len(texts) != 1 or not isinstance(texts[0], str) or not texts[0].strip():
+        raise ValueError("仅提供一个提示词，使用 prompt 或 content 中的 text")
+    first = sum(k in obj for k in ("input_reference", "first_frame_image", "image"))
+    last = int("last_frame_image" in obj)
+    refs = int("reference_image" in obj)
+    for item in content:
+        if item.get("role") == "first_frame":
+            first += 1
+        elif item.get("role") == "last_frame":
+            last += 1
+        elif item.get("type") != "text":
+            refs += 1
+    if first > 1 or last > first or (first and refs) or ("reference_image" in obj and refs > 1):
+        raise ValueError("请检查首尾帧数量，首尾帧与普通参考素材不可混用")
+    for a, b in (("seconds", "duration"), ("ratio", "aspect_ratio")):
         if a in obj and b in obj:
             raise ValueError(f"{a} 和 {b} 不能同时传入")
     body = json.dumps(obj, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
-    if len(body) > 16384:
-        raise ValueError("视频请求体超过 16 KiB")
+    if len(body) > 256 * 1024:
+        raise ValueError("视频请求体超过 256 KiB")
     return body
 
 

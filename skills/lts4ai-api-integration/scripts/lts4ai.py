@@ -138,6 +138,28 @@ def catalog(origin, key):
     return result
 
 
+def add_video_offers(origin, entries):
+    """Attach public video tiers only to the already filtered model IDs."""
+    try:
+        data = request_json(origin + "/v1/videos/catalog", None, 20)
+        models = data.get("models", {}) if isinstance(data, dict) else {}
+    except (OSError, ValueError, urllib.error.HTTPError):
+        models = {}
+    for entry in entries:
+        offer = models.get(entry["id"]) if isinstance(models, dict) else None
+        entry["video"] = None
+        if not isinstance(offer, dict) or offer.get("billing") not in ("per_request", "per_second"):
+            continue
+        tiers = offer.get("tiers")
+        if isinstance(tiers, list) and tiers and all(isinstance(t, dict) for t in tiers):
+            fields = ("resolution", "min_seconds", "max_seconds", "points", "available")
+            entry["video"] = {
+                "billing": offer["billing"],
+                "default_resolution": offer.get("default_resolution"),
+                "tiers": [{k: t.get(k) for k in fields} for t in tiers],
+            }
+
+
 def coding_check(entry, model, client, origin, authenticated):
     endpoint = CLIENT_ENDPOINT[client]
     public_types = entry["advertised_endpoint_types"] if entry else []
@@ -433,6 +455,8 @@ def main():
             return invoke(args, origin, key, entries)
         entries = [row for row in entries if (not args.kind or args.kind in row["capabilities"])
                    and (not args.model or row["id"] == args.model)]
+        if args.kind == "video" and entries:
+            add_video_offers(origin, entries)
         print(json.dumps({"source": "authenticated" if key else "public", "models": entries}, ensure_ascii=True, indent=2))
         return 0 if entries or not args.model else 3
     except urllib.error.HTTPError as error:

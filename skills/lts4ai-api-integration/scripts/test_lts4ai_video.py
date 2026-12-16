@@ -111,6 +111,11 @@ class VideoTests(unittest.TestCase):
                     rows = [{"model_name": m, "supported_endpoint_types": ["openai-video"]}
                             for m in [MODEL, "not-granted"]]
                     self.reply({"success": True, "data": rows})
+                elif self.path == ROOT + "/catalog":
+                    offer = dict(billing="per_request", default_resolution="768p",
+                                 tiers=[dict(resolution="768p", min_seconds=1, max_seconds=15,
+                                             points=8.25, available=True, extra="private.invalid")])
+                    self.reply({"models": {MODEL: offer, "not-granted": offer}})
                 elif self.path == "/v1/models":
                     self.reply({"data": [{"id": MODEL, "supported_endpoint_types": owner.video_types}]})
                 elif self.path == ROOT + "/" + TASK:
@@ -154,7 +159,7 @@ class VideoTests(unittest.TestCase):
             self.assertNotIn(sensitive, output)
         self.assertEqual(result, code, output)
         for path, headers, _ in self.requests:
-            self.assertEqual(headers.get("Authorization"), None if path == "/api/pricing" else "Bearer " + key)
+            self.assertEqual(headers.get("Authorization"), None if path in ("/api/pricing", ROOT + "/catalog") else "Bearer " + key)
         return json.loads(stdout.getvalue()) if stdout.getvalue() else None
 
     def paths(self):
@@ -164,6 +169,9 @@ class VideoTests(unittest.TestCase):
         self.assertEqual(len(self.cli("catalog", "--kind", "video", key="")["models"]), 2)
         models = self.cli("catalog", "--kind", "video")["models"]
         self.assertEqual([m["id"] for m in models], [MODEL])
+        self.assertEqual(models[0]["video"]["billing"], "per_request")
+        self.assertEqual(models[0]["video"]["tiers"][0]["max_seconds"], 15)
+        self.assertNotIn("extra", models[0]["video"]["tiers"][0])
         self.assertEqual(models[0]["endpoints"], {"openai-video": ROOT})
         self.assertEqual(self.cli("catalog", "--kind", "text")["models"], [])
         self.assertEqual(self.cli("coding-check", "--client", "codex", "--list")["models"], [])
@@ -243,6 +251,28 @@ class VideoTests(unittest.TestCase):
         self.cli("video", "submit", *CREATE, *EXECUTE, payload=body)
         self.assertEqual(json.loads(self.requests[-1][2]), {**body, "model": MODEL})
         self.assertEqual(self.requests[-1][2], self.requests[-2][2])
+
+    def test_media_array_and_long_prompt_preserved(self):
+        parts = [{"type": "text", "text": "茶" * 15000}]
+        for kind in ("image", "audio", "video"):
+            name = kind + "_url"
+            parts.append({"type": name, "role": "reference_" + kind,
+                          name: {"url": "https://example.org/" + kind}})
+        self.cli("video", "submit", *CREATE, *EXECUTE, payload={"content": parts})
+        self.assertEqual(self.requests[-1][2], self.requests[-2][2])
+        self.assertEqual(json.loads(self.requests[-1][2])["content"], parts)
+
+    def test_conflicting_or_missing_media_never_reaches_submit(self):
+        frame = "https://example.org/first.png"
+        for data in [{"prompt": "x", "content": [{"type": "text", "text": "other"}]},
+                     {"prompt": "x", "last_frame_image": frame},
+                     {"prompt": "x", "input_reference": frame, "image": frame},
+                     {"prompt": "x", "content": [{"type": "image_url", "role": "first_frame"},
+                                                 {"type": "audio_url", "role": "reference_audio"}]},
+                     {"content": []}, {"content": [None]}, {"prompt": "x" * 262144}]:
+            self.cli("video", "submit", *CREATE, *EXECUTE, payload=data, code=1)
+            self.assertNotIn(ROOT, self.paths())
+            self.assertNotIn(ROOT + "/quote", self.paths())
 
     def test_bad_task_or_interrupted_content_never_resubmits(self):
         cmd = ["video", "download", "--output", str(self.output), "--task"]
