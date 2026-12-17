@@ -406,7 +406,7 @@ def safe_request_id(value):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--version", action="version", version="LTS4AI Skill 2026.12.17.1")
+    parser.add_argument("--version", action="version", version="LTS4AI Skill 2026.12.17.2")
     parser.add_argument("--connect", action="store_true", help="未连接时在本机打开授权页，完成后继续原任务")
     commands = parser.add_subparsers(dest="command", required=True)
     listing = commands.add_parser("catalog", help="List Model Square entries and current token access")

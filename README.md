@@ -11,7 +11,7 @@
 ```text
 请在当前工作区安装或更新 LTS4AI Skill。优先下载 https://api.lts4ai.com/skill-connect/lts4ai-api-integration.zip
 读取最新版 SKILL.md，检查版本。首次使用直接帮我打开连接页面，不让我配环境变量或重启软件。
-我要用 minimax-h3 把我附上的商品图作为首帧，竖屏 15 秒。请用本站临时素材上传，先告诉我人民币总价，不要生成。
+我要用 minimax-h3-15s 把我附上的商品图作为参考图，竖屏 15 秒。请用本站临时素材上传，先告诉我人民币总价，不要生成。
 ```
 
 你只需要在弹出的本机页面选择「打开 LTS4AI 控制台授权」或粘贴已有 Key。官网会查找合适的 Key；没有时先显示专用 Key 的上限，等你确认后再创建。连接和核价不会扣款。选定的本地素材仅通过本站限时入口传递，不需要另找图床。
@@ -45,7 +45,7 @@ Agent 可以直接读取本仓库工作，无需先安装 Skill。反复使用�
 
 - **选模型**：「列出我现在能用的 LTS4AI 生图模型，说明哪些支持参考图，让我选一个。」
 - **直接调用**：「用我选的模型生成一张蓝色陶瓷杯的商品图，把原图保存到当前目录。」
-- **视频报价**：「列出我能调用的视频模型。用 minimax-h3 查一下 15 秒、768p、竖屏需要多少元，先不要生成。」
+- **视频报价**：「列出我能调用的视频模型。用 minimax-h3-15s 查一下 15 秒、768p、竖屏需要多少元，先不要生成。」
 - **接入网站**：「给我的网站接入 LTS4AI。网页用下拉框选生图模型，Key 放服务端，接入验证先跑模拟请求。」
 
 通用 Agent 可以读取 [SKILL.md](skills/lts4ai-api-integration/SKILL.md)，使用随 Skill 提供的 Python 3.10+ 脚本或本身的 HTTP 工具。真实调用需要 LTS4AI API Key。首次使用让助手打开连接页即可，助手可用以下命令查询：
@@ -59,12 +59,14 @@ python scripts/lts4ai.py catalog --kind video
 
 ## 生成视频与取回原片
 
+[20 个视频入口与素材支持表](skills/lts4ai-api-integration/references/video.md) · 每次先取实时目录，旧订单按原任务号查询。
+
 [视频调用指南](skills/lts4ai-api-integration/references/video.md)包含文生视频、首尾帧、多图与音视频参考、按规格报价和 MP4 下载示例。已有任务可直接用原密钥和任务号续查，无需重新生成。
 
 在 Skill 目录把 `{"prompt":"夕阳下的海面，镜头缓缓向前","seconds":5,"resolution":"768p","ratio":"9:16"}` 保存为 `video.json`。以下命令只查询报价，不创建任务。
 
 ```bash
-python scripts/lts4ai.py video quote --model minimax-h3 --payload video.json
+python scripts/lts4ai.py video quote --model minimax-h3-15s --payload video.json
 ```
 
 使用 `video submit` 时，只有加上 `--execute` 和唯一业务订单号 `--order` 才会创建任务。提交后保存返回的 `id`，用 `video status` 查进度，用 `video download` 取回文件。即使已扣费或显示 100%，也要等任务状态为 `completed`。取回文件失败时继续查原单。

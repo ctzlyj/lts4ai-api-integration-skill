@@ -65,6 +65,8 @@ def _payload(args, origin=None, key=None):
     if not isinstance(obj, dict) or obj.get("model", args.model) != args.model:
         raise ValueError("请检查 JSON 对象和完整模型 ID")
     obj["model"] = args.model
+    if args.model in ("minimax-h3-15s", "minimax-h3-30s") and not ({"seconds", "duration"} & obj.keys()):
+        obj["seconds"] = 15 if args.model.endswith("-15s") else 30
     lts4ai_assets.attach(obj, lts4ai_assets.local_files(args), origin, key)
     content = obj.get("content", [])
     if not isinstance(content, list) or ("content" in obj and not content):
@@ -74,7 +76,11 @@ def _payload(args, origin=None, key=None):
     texts = [item.get("text") for item in content if item.get("type") == "text"]
     if "prompt" in obj:
         texts.append(obj["prompt"])
-    if len(texts) != 1 or not isinstance(texts[0], str) or not texts[0].strip():
+    optional = args.model in ("kling-4.5-480p", "kling-4.5-1080p") and any(
+        k in obj for k in ("first_frame_image", "input_reference", "image"))
+    if not texts and optional:
+        texts.append("")
+    if len(texts) != 1 or not isinstance(texts[0], str) or (not texts[0].strip() and not optional):
         raise ValueError("仅提供一个提示词，使用 prompt 或 content 中的 text")
     first = sum(k in obj for k in ("input_reference", "first_frame_image", "image"))
     last = int("last_frame_image" in obj)
@@ -290,7 +296,7 @@ def _create(args, origin, key, entries):
         quote = _json(r)
     if (quote.get("model") != args.model or quote.get("billing") not in ("per_second", "per_request")
             or type(quote.get("seconds")) is not int or not 1 <= quote["seconds"] <= 60
-            or quote.get("ratio") not in ("9:16", "16:9", "1:1", "3:4", "4:3", "21:9", "adaptive")
+            or quote.get("ratio") not in ("9:16", "16:9", "1:1", "3:4", "4:3", "21:9", "adaptive", "auto")
             or not isinstance(quote.get("resolution"), str)
             or not re.fullmatch(r"[0-9]{1,4}[pk]", quote["resolution"])):
         raise ValueError("视频报价不完整或型号不符，已停止")

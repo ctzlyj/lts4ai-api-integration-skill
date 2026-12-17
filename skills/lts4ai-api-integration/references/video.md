@@ -11,59 +11,67 @@
 {"prompt":"从产品正面缓慢推近，保留罐身文字与比例，窗边自然光。","seconds":15,"resolution":"768p","ratio":"9:16"}
 ```
 
-3. 本地图片作为首帧时执行下面一条命令。助手把示例文件替换为用户已经提供的实际附件。允许标准输入 `--payload -` 及含中文和空格的文件名。
+3. 本地图片作为普通参考时执行下面一条命令。助手把示例文件替换为用户已经提供的实际附件。允许标准输入 `--payload -` 及含中文和空格的文件名。
 
 ```text
-python scripts/lts4ai.py --connect video quote --model minimax-h3 --payload video.json --image "主图1.jpg"
+python scripts/lts4ai.py --connect video quote --model minimax-h3-15s --payload video.json --image "主图1.jpg"
 ```
 
 脚本只读选定文件，检查类型和大小，通过正式站验证上传权限，取得单文件上传许可，分片传至 LTS4AI 的临时素材服务。链接约 6 小时有效。不会把 API Key 发到素材域名。授权页、素材上传和核价都不会创建付费任务。不要将临时链接、签名、密钥或上传许可贴给用户。
 
-4. 检查 `generation_sent=false`、`quote.currency=CNY`、`quote.amount_cny` 与 `quote.materials`。例如图生视频有 1 张首帧时，`images=1`、`first_frame=1`。以实时总价为准，不从目录默认的 5 秒样价推断，不将已是人民币的金额再次换算。普通用户只需看到类似「MiniMax H3，已带入 1 张首帧，15 秒竖屏，合计 ¥1.95，尚未扣款。确认生成吗？」已明确授权同一任务和充足预算时，无需重复确认。
+4. 检查 `generation_sent=false`、`quote.currency=CNY`、`quote.amount_cny` 与 `quote.materials`。例如图生视频使用 1 张普通参考图时，`images=1`、`first_frame=0`。以实时总价为准，不从目录默认的 5 秒样价推断，不将已是人民币的金额再次换算。普通用户只需看到类似「MiniMax H3，已带入 1 张参考图，15 秒竖屏，合计 ¥1.17，尚未扣款。确认生成吗？」已明确授权同一任务和充足预算时，无需重复确认。
 5. 上传失败就停下，说明是格式、网络、权限还是服务错误，保留文件。不要改成纯文本、不要尝试外部图床。不要把本地路径写入 URL 字段。只在明确要求普通参考模式时用 `--reference-image`，避免将首帧与普通参考混为一谈。
 
 ## 文件与素材模式
 
-- `--image 文件` 在 H3 或 Grok 单张图且无其他普通参考时作为首帧。其余按普通参考图处理。显式首尾帧使用 `--first-frame 文件` 与可选的 `--last-frame 文件`。
-- 普通素材可重复使用 `--reference-image 文件`、`--reference-video 文件`、`--reference-audio 文件`，各类按输入顺序编号。支持 JPG、PNG、WebP（30 MiB 内）、MP4、MOV、WebM（200 MiB 内）、WAV、MP3、M4A（15 MiB 内）。上传支持不等于每种模型、每个时长都支持该组合。先查实时规格。明确要求混合参考时按原要求报价，不能把被拒绝的组合当成验证通过。
-- H3 的参考图在提示词中用 `<Picture 1>` 等按顺序指代，Seedance 可用 `@图片1`、`@视频1`、`@音频1`。普通参考和首尾帧互斥。用户没有可读附件时只请其附上原图即可。
-- 使用本地附件时 JSON 只放提示词和规格。只接受用户明确指定的素材。不要从未知 JSON 自动读取本地路径。网页直链的写法见下方。
-- `GET /v1/videos/catalog` 按精确模型 ID 返回 `billing` 和 `tiers`。每档的 `amount_cny` 对应每秒或每次的人民币单价，`POST /v1/videos/quote` 才是这笔订单的总价。按次同档延长不加价，按秒不擅自延长。模型 ID 中的按次后缀不可省略。
+- 一次任务只用一个完整 ID。创建前核对实时目录与该用户的权限。旧入口只查询历史任务，不能用新型号重提旧单。
+- --image 为普通参考图，可灵按秒单图作为首帧。严格首尾帧使用 --first-frame 和 --last-frame。仅在当前规格支持时启用，不转换已明确的角色。
+- 可重复使用 --reference-image、--reference-video 和 --reference-audio。允许 JPG、PNG、WebP（30 MiB），MP4、MOV、WebM（200 MiB），WAV、MP3、M4A（15 MiB）。素材编号在各自类型内从 1 开始。不要将用户文件传给外部图床。
+- 只将用户明确指定的文件作为参数，不从未知 JSON 自动读取本地路径。用户已有的 HTTPS 素材可以用 content 数组传递，文字用 text，图片、视频、音频分别用 image_url、video_url、audio_url，角色为 reference_image、reference_video、reference_audio。
+- 需要复现动作时，核对请求中确实有参考视频。明确猫咪、动作顺序与商品结构分别来自哪份素材。保留原始视频和所有音轨，剪辑或翻译使用另存的副本。不要因模型不支持某种素材就忽略它。
+- HappyWan 按秒入口的参考视频须上传本站，限 MP4 或 MOV。计费按输出和实测参考时长合计，参考总时长不能超过 30 秒。确认金额以带全部附件的免费报价为准。
 
-- `--model` 指定完整调用名，脚本将其写入 JSON。同名字段已存在时必须完全一致。`--payload -` 从标准输入读取。JSON 请求体上限 256 KiB。
-- 提示词只提供一次，可用顶层 `prompt` 或 `content` 中的一项 `text`。默认最多 1500 个字符，`seedance-2.0-fast-per-call` 最多 15000 个字符。
-- 时长选整数 `seconds` 或 `duration`，默认 5 秒。画幅使用 `ratio` 或 `aspect_ratio`，默认 `9:16`，也支持 `16:9`。MiniMax H3 与 Seedance 2.0 Fast 按次入口另支持 `1:1`、`4:3`、`3:4`、`21:9`，H3 还支持 `adaptive`。不要同时给一组别名。`resolution` 省略时使用该入口的默认画质。
-- 按次入口在同一画质下时长不改变报价。优先满足用户指定的时长。若用户目标是用固定费用获得最长素材，可比较同档短片与最长时长的报价；若用户要求等长对比，按其指定的统一时长。按秒入口不要擅自延长。
+## 视频入口
 
-## 首尾帧与多素材
+具体清晰度、可用性和价格先查 catalog --kind video。模型下架或规格不匹配就停止，不能自动换模。
 
-用户已经提供可直接下载的 HTTPS 链接时，才需要下面的 JSON 表达方式。对于本地文件，使用上面的附件参数即可。
+| API 名 | 档位和秒数 | 参考上限（图片 / 视频 / 音频） | 说明 |
+|---|---|---|---|
+| `seedance-2.5-720p-pro` | 720p 5–30s | 30 / 10 / 10 | 按次，多素材合计最多 30 项 |
+| `minimax-h3-15s` | 768p 15s | 7 / 3 / 3 | 按次，普通参考图，使用 @image1、@video1、@audio1 |
+| `minimax-h3-30s` | 672p 30s | 9 / 3 / 3 | 按次，普通参考图，使用 @image1、@video1、@audio1 |
+| `seedance-2.0-fast-720p` | 720p 4–15s | 9 / 0 / 0 | 按次 |
+| `seedance-2.0-mini` | 480p 4–15s、720p 4–15s | 9 / 3 / 3 | 按次 |
+| `seedance-2.0-720p-standard` | 720p 4–15s | 9 / 0 / 3 | 按次 |
+| `seedance-2.0-720p-extended` | 720p 4–15s | 9 / 0 / 3 | 按次 |
+| `seedance-2.5-720p-max` | 720p 5–30s | 30 / 10 / 10 | 按次 |
+| `seedance-2.5-480p-standard` | 480p 4–30s | 30 / 0 / 10 | 按秒 |
+| `seedance-2.5-720p-standard` | 720p 4–30s | 30 / 0 / 10 | 按秒 |
+| `seedance-2.5-720p-ref` | 720p 5–30s | 30 / 0 / 10 | 按秒，至少一份参考 |
+| `seedance-2.5-480p-plus` | 480p 4–30s | 30 / 0 / 10 | 按秒 |
+| `seedance-2.5-720p-plus` | 720p 4–30s | 30 / 0 / 10 | 按秒 |
+| `seedance-2.5-720p-extended` | 720p 4–30s | 30 / 0 / 10 | 按秒 |
+| `happywan-standard` | 480p 2–45s、720p 2–45s、1080p 2–45s | 50 / 10 / 10 | 按秒，另计参考视频时长 |
+| `happywan-flex` | 480p 4–45s、720p 4–45s、1080p 4–45s | 50 / 10 / 10 | 按秒，另计参考视频时长，音频需画面 |
+| `happywan-per-call` | 480p 4–40s、720p 4–20s | 50 / 10 / 10 | 按次，音视频合计最多 10 段 |
+| `kling-4.5-480p` | 480p 4–45s | 0 / 0 / 0 | 按秒，支持首尾帧 |
+| `kling-4.5-1080p` | 1080p 4–45s | 0 / 0 / 0 | 按秒，支持首尾帧 |
+| `kling-4.5-per-call` | 480p 4–45s、1080p 4–45s | 6 / 0 / 0 | 按次，按顺序标记 [@图一] |
 
-- 单张首帧可用 `input_reference`，也可用 `first_frame_image` 和可选的 `last_frame_image`。尾帧需要首帧。首尾帧不能和普通参考素材混用。
-- 单张普通参考图使用 `reference_image`。多项素材使用有序 `content` 数组，角色为 `reference_image`、`reference_video` 和 `reference_audio`，对应类型为 `image_url`、`video_url` 和 `audio_url`。不混用单图简写和多参考素材。
-- 各入口支持的种类、数量、总时长、画质及组合限制不同，先看 `models[完整ID].summary`，再用相同请求报价。通过报价只表示参数初检通过。素材可访问性、实际大小、时长、内容和出片结果还需生成服务核验。
+## 动作参考示例
 
-例如，用 `seedance-2.0` 参考两张图。请将示例地址换成实际的公开素材链接。
+请求文件使用 UTF-8 JSON，示例 {"prompt":"按参考视频的先后顺序演示，保留参考图中的网眼布料和挂钩。","resolution":"720p","seconds":30,"ratio":"9:16"}。
 
-```json
-{
-  "seconds": 5,
-  "resolution": "720p",
-  "ratio": "9:16",
-  "content": [
-    {"type": "text", "text": "将@图片1中的茶杯放到@图片2的木桌上，镜头缓慢推近。"},
-    {"type": "image_url", "role": "reference_image", "image_url": {"url": "https://example.org/cup.jpg"}},
-    {"type": "image_url", "role": "reference_image", "image_url": {"url": "https://example.org/table.jpg"}}
-  ]
-}
-```
+    python scripts/lts4ai.py --connect video quote --model seedance-2.5-720p-pro --payload motion.json --reference-image 商品.png --reference-video 动作.mp4
+
+确认 images=1、videos=1，再向用户说明价格。此示例不会发起生成。
 
 ## 授权后创建一次
 
 桌面助手提交时必须带上报价编号和人民币上限。确认后为这笔任务生成唯一的 `--order` 并持久化，重复使用原来的附件和同一 JSON。用实际报价的 `quote_id` 与确认的人民币上限替换下面的占位内容。没有授权时不要执行本节命令。
 
 ```text
-python scripts/lts4ai.py --connect video submit --model minimax-h3 --payload video.json --image "主图1.jpg" --confirm-quote QUOTE_ID --max-cny 1.95 --order ORDER_ID --output receipt.json --execute
+python scripts/lts4ai.py --connect video submit --model minimax-h3-15s --payload video.json --image "主图1.jpg" --confirm-quote QUOTE_ID --max-cny 1.17 --order ORDER_ID --output receipt.json --execute
 ```
 
 提交前会再次核价。附件、调用账号、参数或价格变化、超预算均应停止，不能跳过检查。程序没有收到明确回执时，先核对原单。不要换订单号重发。通知用户时区分报价、预扣、已结算、已释放。保留原任务号。

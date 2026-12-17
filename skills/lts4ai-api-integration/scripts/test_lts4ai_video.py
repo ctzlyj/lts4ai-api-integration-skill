@@ -186,7 +186,7 @@ class VideoTests(unittest.TestCase):
             self.assertEqual(self.paths(), ["/api/pricing", "/v1/models", ROOT + "/quote"])
 
     def test_15s_product_photo_and_confirmed_budget(self):
-        override = patch(__name__ + ".MODEL", "minimax-h3")
+        override = patch(__name__ + ".MODEL", "minimax-h3-15s")
         override.start()
         self.addCleanup(override.stop)
         CREATE = ["--model", MODEL, "--payload", "-"]
@@ -197,10 +197,11 @@ class VideoTests(unittest.TestCase):
         payload = {**PAYLOAD, "seconds": 15}
         with patch("lts4ai_assets.upload", return_value="https://example.org/asset.jpg") as upload:
             q = self.cli("video", "quote", *CREATE, "--image", str(photo), payload=payload)["quote"]
-            self.assertEqual(q["materials"]["first_frame"], 1)
+            self.assertEqual(q["materials"]["first_frame"], 0)
+            self.assertEqual(q["materials"]["images"], 1)
             self.assertEqual(q["amount_cny"], 1.95)
             self.assertNotIn("points", q)
-            self.assertEqual(json.loads(self.requests[-1][2])["first_frame_image"], "https://example.org/asset.jpg")
+            self.assertEqual(json.loads(self.requests[-1][2])["content"][1]["image_url"]["url"], "https://example.org/asset.jpg")
             self.assertNotIn(ROOT, self.paths())
             self.cli("video", "submit", *CREATE, *EXECUTE, "--image", str(photo),
                      "--max-cny", "1.94", "--confirm-quote", q["quote_id"], payload=payload, code=1)
@@ -215,7 +216,7 @@ class VideoTests(unittest.TestCase):
             self.assertEqual(upload.call_count, 3)
 
     def test_no_conversion_to_text_when_upload_fails(self):
-        override = patch(__name__ + ".MODEL", "minimax-h3")
+        override = patch(__name__ + ".MODEL", "minimax-h3-15s")
         override.start()
         self.addCleanup(override.stop)
         CREATE = ["--model", MODEL, "--payload", "-"]

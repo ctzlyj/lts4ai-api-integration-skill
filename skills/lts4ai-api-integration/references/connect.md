@@ -4,10 +4,10 @@
 
 | 场景 | 助手执行 |
 |---|---|
-| 检查连接与目标模型 | `python scripts/lts4ai.py auth status --model minimax-h3` |
+| 检查连接与目标模型 | `python scripts/lts4ai.py auth status --model minimax-h3-15s` |
 | 打开连接页或换账号 | `python scripts/lts4ai.py auth login` |
 | 直接聚焦本机密钥框 | `python scripts/lts4ai.py auth login --paste` |
-| 只授权指定模型 | `python scripts/lts4ai.py auth login --model minimax-h3`，创建时确认勾选仅限该模型 |
+| 只授权指定模型 | `python scripts/lts4ai.py auth login --model minimax-h3-15s`，创建时确认勾选仅限该模型 |
 | 断开本机保存的连接 | `python scripts/lts4ai.py auth logout` |
 
 `--connect` 放在子命令前，可在连接成功后自动继续。常规登录窗口有 5 分钟等待时间。不要把握手链接发给他人。正常连接不会显示完整密钥。已有 Windows 凭据优先，缺失时支持兼容的 `LTS4AI_API_KEY`。新手不必配置此变量。断开本机连接不会删除控制台的 Key 或修改旧环境变量；需要彻底注销时由用户在[控制台](https://api.lts4ai.com/keys)停用对应的 Key。
