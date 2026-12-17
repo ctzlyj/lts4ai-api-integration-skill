@@ -1,5 +1,7 @@
 # 将 LTS4AI 模型设为 Codex CLI 的编程主模型
 
+> 仅用于用户明确指定的独立编程客户端。WorkBuddy 直接调用时请用[本机连接](connect.md)，无需用户配置环境变量或重启。
+
 Codex 的自定义 provider 使用 Responses。先从 Skill 目录运行 `python scripts/lts4ai.py coding-check --client codex --model "完整模型ID"`，核对同一把 Key 的可见性和该 ID 的 `POST /v1/responses` 支持情况。编程会话还需要流式输出和工具调用往返。只有目录证据时，向用户报告“协议匹配，工具调用待验证”。只有 Chat Completions 的模型可用于支持该协议的客户端。图片、嵌入等专用模型可作为相应任务的工具使用。保留用户选定的 ID 和用途，切换客户端或另行搭建适配器需取得用户同意。
 
 ## 使用独立的 CLI 配置

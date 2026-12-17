@@ -1,31 +1,34 @@
-# LTS4AI 视频调用
+# LTS4AI 视频操作
 
-所有脚本命令均从 Skill 目录执行，Python 3.10+，只用标准库。密钥从运行环境的 `LTS4AI_API_KEY` 读取。网站应由后端代为调用。
+## 从用户附件到人民币报价
 
-## 选模型和查积分
+命令由助手运行。用户说“用这张商品图生成视频”且已有一个商品图文件时，保留该附件，不要要求用户找图片直链。明确要用附件即可按下述方式在本站临时上传。只问价格时用目录，不上传附件。
 
-```bash
-python scripts/lts4ai.py catalog --kind video
-```
-
-从 `openai-video` 能力中选择完整调用名。未配置密钥时只能预览公开目录。配置密钥后可查询本次请求的报价。按秒和按次入口即使名称相近也要分别确认，例如 `seedance-2.5` 与 `seedance-2.5-per-call`。保留大小写与后缀，不将视频模型配置为编程客户端主模型。
-
-将下列内容保存为 UTF-8 的 `video.json`。这里只演示单次请求，其他模型请按实时目录选择规格。
+1. 使用 `python scripts/lts4ai.py catalog --kind video` 看公开档位。没有 Key 时可看公开信息，不能声称已验证该账号的权限。
+2. 按用户的要求在本机准备 UTF-8 的 `video.json`。示例仅用于核价，不代表所有模型都支持这些规格。
 
 ```json
-{
-  "prompt": "透明玻璃杯中注入热水，逆光微距，蒸汽缓缓升起，镜头平稳。无音乐，无字幕。",
-  "seconds": 5,
-  "resolution": "768p",
-  "ratio": "9:16"
-}
+{"prompt":"从产品正面缓慢推近，保留罐身文字与比例，窗边自然光。","seconds":15,"resolution":"768p","ratio":"9:16"}
 ```
 
-```bash
-python scripts/lts4ai.py video quote --model minimax-h3 --payload video.json
+3. 本地图片作为首帧时执行下面一条命令。助手把示例文件替换为用户已经提供的实际附件。允许标准输入 `--payload -` 及含中文和空格的文件名。
+
+```text
+python scripts/lts4ai.py --connect video quote --model minimax-h3 --payload video.json --image "主图1.jpg"
 ```
 
-报价只调用目录和 `POST /v1/videos/quote`，不会创建任务。返回 `quote.points`（积分）、`billing`（`per_second` 或 `per_request`）、实际规格和 `generation_sent: false`。模型广场标注每秒或每次的积分。`GET /v1/videos/catalog` 返回按完整 ID 索引的 `models`，含 `billing`、`default_resolution` 和各档 `tiers`。先与当前 Key 可见的模型取交集。每一档提供 `resolution`、`min_seconds`、`max_seconds`、`points` 和 `available`。按秒时档位积分是单秒价，按次时是单条价。展示与最终确认都应按所选参数查询报价，报价不锁价，也不保证任务一定受理。
+脚本只读选定文件，检查类型和大小，通过正式站验证上传权限，取得单文件上传许可，分片传至 LTS4AI 的临时素材服务。链接约 6 小时有效。不会把 API Key 发到素材域名。授权页、素材上传和核价都不会创建付费任务。不要将临时链接、签名、密钥或上传许可贴给用户。
+
+4. 检查 `generation_sent=false`、`quote.currency=CNY`、`quote.amount_cny` 与 `quote.materials`。例如图生视频有 1 张首帧时，`images=1`、`first_frame=1`。以实时总价为准，不从目录默认的 5 秒样价推断，不将已是人民币的金额再次换算。普通用户只需看到类似「MiniMax H3，已带入 1 张首帧，15 秒竖屏，合计 ¥1.95，尚未扣款。确认生成吗？」已明确授权同一任务和充足预算时，无需重复确认。
+5. 上传失败就停下，说明是格式、网络、权限还是服务错误，保留文件。不要改成纯文本、不要尝试外部图床。不要把本地路径写入 URL 字段。只在明确要求普通参考模式时用 `--reference-image`，避免将首帧与普通参考混为一谈。
+
+## 文件与素材模式
+
+- `--image 文件` 在 H3 或 Grok 单张图且无其他普通参考时作为首帧。其余按普通参考图处理。显式首尾帧使用 `--first-frame 文件` 与可选的 `--last-frame 文件`。
+- 普通素材可重复使用 `--reference-image 文件`、`--reference-video 文件`、`--reference-audio 文件`，各类按输入顺序编号。支持 JPG、PNG、WebP（30 MiB 内）、MP4、MOV、WebM（200 MiB 内）、WAV、MP3、M4A（15 MiB 内）。上传支持不等于每种模型、每个时长都支持该组合。先查实时规格。明确要求混合参考时按原要求报价，不能把被拒绝的组合当成验证通过。
+- H3 的参考图在提示词中用 `<Picture 1>` 等按顺序指代，Seedance 可用 `@图片1`、`@视频1`、`@音频1`。普通参考和首尾帧互斥。用户没有可读附件时只请其附上原图即可。
+- 使用本地附件时 JSON 只放提示词和规格。只接受用户明确指定的素材。不要从未知 JSON 自动读取本地路径。网页直链的写法见下方。
+- `GET /v1/videos/catalog` 按精确模型 ID 返回 `billing` 和 `tiers`。每档的 `amount_cny` 对应每秒或每次的人民币单价，`POST /v1/videos/quote` 才是这笔订单的总价。按次同档延长不加价，按秒不擅自延长。模型 ID 中的按次后缀不可省略。
 
 - `--model` 指定完整调用名，脚本将其写入 JSON。同名字段已存在时必须完全一致。`--payload -` 从标准输入读取。JSON 请求体上限 256 KiB。
 - 提示词只提供一次，可用顶层 `prompt` 或 `content` 中的一项 `text`。默认最多 1500 个字符，`seedance-2.0-fast-per-call` 最多 15000 个字符。
@@ -34,7 +37,7 @@ python scripts/lts4ai.py video quote --model minimax-h3 --payload video.json
 
 ## 首尾帧与多素材
 
-只用获得授权、可直接下载的公开 HTTPS 素材链接。不传本地路径、私有令牌或 Base64。不要擅自上传用户的本地文件。
+用户已经提供可直接下载的 HTTPS 链接时，才需要下面的 JSON 表达方式。对于本地文件，使用上面的附件参数即可。
 
 - 单张首帧可用 `input_reference`，也可用 `first_frame_image` 和可选的 `last_frame_image`。尾帧需要首帧。首尾帧不能和普通参考素材混用。
 - 单张普通参考图使用 `reference_image`。多项素材使用有序 `content` 数组，角色为 `reference_image`、`reference_video` 和 `reference_audio`，对应类型为 `image_url`、`video_url` 和 `audio_url`。不混用单图简写和多参考素材。
@@ -57,15 +60,13 @@ python scripts/lts4ai.py video quote --model minimax-h3 --payload video.json
 
 ## 授权后创建一次
 
-用户确认真实生成并指定模型后，按业务订单生成唯一 `--order`（1–128 个 ASCII 字母、数字、`_.:-`）。在发送前保存订单号和原始参数。若有预算，使用明确的积分上限。以下命令中的 30 是示例上限，不代表实时价格或用户授权。
+桌面助手提交时必须带上报价编号和人民币上限。确认后为这笔任务生成唯一的 `--order` 并持久化，重复使用原来的附件和同一 JSON。用实际报价的 `quote_id` 与确认的人民币上限替换下面的占位内容。没有授权时不要执行本节命令。
 
-```bash
-python scripts/lts4ai.py video submit --model minimax-h3 --payload video.json --order demo-order-001 --max-points 30 --output receipt.json --execute
+```text
+python scripts/lts4ai.py --connect video submit --model minimax-h3 --payload video.json --image "主图1.jpg" --confirm-quote QUOTE_ID --max-cny 1.95 --order ORDER_ID --output receipt.json --execute
 ```
 
-不加 `--execute` 时只报价。加上后先获取同一请求体的报价，超出 `--max-points` 就停止，否则只发送一次创建请求。此上限仅为提交前的客户端检查。`--output` 为可选的新文件，保存脱敏任务回执。兼容入口 `call --endpoint openai-video` 也走同一流程。
-
-创建成功立即保存返回的 `id`，形如 `vid_` 加 32 位小写十六进制字符。不要用订单号替代任务号。`Idempotency-Key` 和参数相同的订单应返回原任务。参数冲突会返回 409。未收到任务号时，先核对订单记录。一定要恢复创建响应时，确认原单后仅能沿用原 Key、原参数和原订单号，不能换号补发。已有任务号就只做 GET。
+提交前会再次核价。附件、调用账号、参数或价格变化、超预算均应停止，不能跳过检查。程序没有收到明确回执时，先核对原单。不要换订单号重发。通知用户时区分报价、预扣、已结算、已释放。保留原任务号。
 
 ## 查进度与保存原片
 
@@ -78,7 +79,7 @@ python scripts/lts4ai.py video download --task vid_0123456789abcdef0123456789abc
 
 | 返回值 | 后续动作 |
 |---|---|
-| `queued` 或 `in_progress` | 继续查原任务。部分模型的进度可能为 0、回退或提前到 100%。 |
+| `queued` 或 `in_progress` | 继续查原任务。没有进度数字时显示等待。reconciling 为真时告知结果待核对，不能建议重发。 |
 | `in_progress` 且 `billing_status=charged` | 已结算，文件取回中。保留原任务号等待，禁止再次提交。 |
 | `completed` | 及时下载。脚本校验完整 MP4 响应，保留原文件字节，返回字节数和 SHA-256。 |
 | `failed` | 终止本轮。`held` 表示预扣待核，`released` 表示已释放，`charged` 表示已结算。不要仅凭失败推断退款。 |

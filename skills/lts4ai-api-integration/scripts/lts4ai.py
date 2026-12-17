@@ -18,6 +18,7 @@ import urllib.request
 from uuid import uuid4
 
 import lts4ai_video
+import lts4ai_auth
 from check_lts4ai import DEFAULT_BASE_URL, NoRedirect, model_records, request_json, service_origin
 
 
@@ -148,15 +149,17 @@ def add_video_offers(origin, entries):
     for entry in entries:
         offer = models.get(entry["id"]) if isinstance(models, dict) else None
         entry["video"] = None
+        entry["pricing"] = None
         if not isinstance(offer, dict) or offer.get("billing") not in ("per_request", "per_second"):
             continue
         tiers = offer.get("tiers")
         if isinstance(tiers, list) and tiers and all(isinstance(t, dict) for t in tiers):
-            fields = ("resolution", "min_seconds", "max_seconds", "points", "available")
+            fields = ("resolution", "min_seconds", "max_seconds", "available")
+            entry["pricing"] = {"currency": "CNY", "billing": offer["billing"]}
             entry["video"] = {
                 "billing": offer["billing"],
                 "default_resolution": offer.get("default_resolution"),
-                "tiers": [{k: t.get(k) for k in fields} for t in tiers],
+                "tiers": [{**{k: t.get(k) for k in fields}, **lts4ai_video.money(t)} for t in tiers],
             }
 
 
@@ -336,8 +339,8 @@ def invoke(args, origin, key, entries):
         return lts4ai_video.run(args, origin, key, entries)
     if selected["endpoints"][args.endpoint].startswith(("/v1/videos", "/v1/video/")):
         raise ValueError("请通过 openai-video 端点提交视频任务")
-    if args.order or args.max_points is not None:
-        raise ValueError("--order 和 --max-points 仅适用于 openai-video")
+    if args.order or args.max_points is not None or args.max_cny is not None or args.confirm_quote:
+        raise ValueError("订单和金额上限仅适用于 openai-video")
     is_image = "image" in selected["capabilities"]
     source = sys.stdin if args.payload == "-" else Path(args.payload)
     values = json.load(source) if source is sys.stdin else json.loads(source.read_text(encoding="utf-8"))
@@ -403,6 +406,8 @@ def safe_request_id(value):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", action="version", version="LTS4AI Skill 2026.12.17.1")
+    parser.add_argument("--connect", action="store_true", help="未连接时在本机打开授权页，完成后继续原任务")
     commands = parser.add_subparsers(dest="command", required=True)
     listing = commands.add_parser("catalog", help="List Model Square entries and current token access")
     listing.add_argument("--kind", choices=("image", "text", "embedding", "audio", "video"))
@@ -423,7 +428,10 @@ def main():
     call.add_argument("--timeout", type=float)
     call.add_argument("--execute", action="store_true", help="Send one potentially billable inference request")
     call.add_argument("--order", help="openai-video 业务订单号")
-    call.add_argument("--max-points", type=float, help="openai-video 允许的最高报价")
+    call.add_argument("--max-points", type=float, help=argparse.SUPPRESS)
+    call.add_argument("--confirm-quote", help="视频免费核价后取得的 quote_id")
+    call.add_argument("--max-cny", help="本次视频最高人民币金额")
+    lts4ai_auth.register(commands)
     lts4ai_video.register(commands)
     args = parser.parse_args()
     if args.command == "coding-check" and args.family is not None:
@@ -431,16 +439,39 @@ def main():
         if not args.list or not args.family:
             parser.error("--family requires --list and a nonempty catalog tag")
     base = os.environ.get("LTS4AI_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
-    key = os.environ.get("LTS4AI_API_KEY") or None
     try:
         origin = service_origin(base)
         if base not in {origin, origin + "/v1"}:
             raise ValueError("LTS4AI_BASE_URL must be the service origin or end in /v1")
+        if args.command == "auth":
+            return lts4ai_auth.run(args, origin)
+        key = lts4ai_auth.read_key(origin)
+        had_key = bool(key)
+        if not key and args.connect:
+            if origin != lts4ai_auth.ORIGIN:
+                raise ValueError("自动连接仅适用于 LTS4AI 正式站")
+            key, _, _ = lts4ai_auth.connect(getattr(args, "model", None), session_ok=True)
         if args.command == "video" and args.action in ("status", "download"):
             return lts4ai_video.run(args, origin, key)
         if args.command in ("call", "video") and not key:
-            raise ValueError("Set LTS4AI_API_KEY to use the authenticated catalog and send requests")
-        entries = catalog(origin, key)
+            raise ValueError(lts4ai_auth.HELP)
+        try:
+            entries = catalog(origin, key)
+        except urllib.error.HTTPError as denied:
+            # Only repeat a read-only catalog request; never replay an operation.
+            if (denied.code != 401 or not args.connect or not key or origin != lts4ai_auth.ORIGIN
+                    or args.command not in ("call", "video", "coding-check")):
+                raise
+            key, _, _ = lts4ai_auth.connect(getattr(args, "model", None), session_ok=True)
+            entries = catalog(origin, key)
+            had_key = False
+        if (args.command == "video" and args.action == "quote" and args.connect and had_key
+                and origin == lts4ai_auth.ORIGIN and not any(row["id"] == args.model for row in entries)):
+            # A previously saved, model-specific key may not cover this request.
+            public = catalog(origin, None)
+            if any(row["id"] == args.model and "video" in row["capabilities"] for row in public):
+                key, _, _ = lts4ai_auth.connect(args.model, session_ok=True)
+                entries = catalog(origin, key)
         if args.command == "video":
             return lts4ai_video.run(args, origin, key, entries)
         if args.command == "coding-check":
@@ -455,11 +486,14 @@ def main():
             return invoke(args, origin, key, entries)
         entries = [row for row in entries if (not args.kind or args.kind in row["capabilities"])
                    and (not args.model or row["id"] == args.model)]
-        if args.kind == "video" and entries:
-            add_video_offers(origin, entries)
+        videos = [item for item in entries if "video" in item["capabilities"]]
+        if videos:
+            add_video_offers(origin, videos)
         print(json.dumps({"source": "authenticated" if key else "public", "models": entries}, ensure_ascii=True, indent=2))
         return 0 if entries or not args.model else 3
     except urllib.error.HTTPError as error:
+        if error.code in (401, 403):
+            print("授权失效或当前 Key 没有权限，请使用 auth login 重新连接。不要自动重发付费任务。", file=sys.stderr)
         print("HTTP " + str(error.code) + safe_request_id(error.headers.get("x-oneapi-request-id") or
               error.headers.get("x-request-id")), file=sys.stderr)
     except (json.JSONDecodeError, binascii.Error, UnicodeError, OSError, TypeError, KeyError, AttributeError):

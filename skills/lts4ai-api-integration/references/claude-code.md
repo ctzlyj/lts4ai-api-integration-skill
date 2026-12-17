@@ -1,5 +1,7 @@
 # 把 LTS4AI 模型设为 Claude Code CLI 主模型
 
+> 仅用于用户明确指定的独立编程客户端。WorkBuddy 直接调用时请用[本机连接](connect.md)，无需用户配置环境变量或重启。
+
 先确认用户选的是 Claude 文本模型，并且当前 Key 可见该完整 ID。在 Skill 目录运行 `python scripts/lts4ai.py coding-check --client claude-code --model "完整模型ID"`，检查该模型声明了 `anthropic`，对应 `POST /v1/messages`。缺少 Key 时只能确认公开目录。Anthropic 对第三方网关的官方支持范围限于 Claude 模型；其他模型即使声明 Messages 协议，也不能据此承诺官方 Claude Code 兼容。[官方网关说明](https://code.claude.com/docs/en/llm-gateway)
 
 例如 `claude-fable-5-2` 在 2026-12-03 的公开目录中声明支持 Messages。当天用官方 Windows 版 Claude Code 2.1.335、假 Key 和本地模拟网关验收：CLI 向 `/v1/messages` 发出两次流式请求，均携带指定模型 ID 和 Bearer 认证；第一轮发起 `Read`，第二轮携带实际读到的随机标记并返回最终文本。该模拟验证了客户端行为，真实 LTS4AI 上游交付需另行验证。线路方的适配声明仅适用于其明确列出的线路。

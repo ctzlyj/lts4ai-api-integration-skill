@@ -69,12 +69,12 @@ Do not scrape UI labels or copy a static catalog into source. Without a key the 
 
 ## Pricing and Billing
 
-- For video, use the authenticated free quote with the exact JSON payload before submission. The catalog displays a default example. Track the returned `points` and `billing_status` independently of progress and delivery. Image billing rules do not apply.
+- Video pricing uses currency=CNY and amount_cny. The authenticated /v1/videos/quote amount is the total, while each /v1/videos/catalog tier is per second or per request. Retain the exact media inputs and model through submission.
 - Read model pricing from the public `GET /api/pricing` catalog. It requires no authentication and exposes per-model fields such as `model_name`, `quota_type`, `model_ratio`, `completion_ratio`, `enable_groups`, and `supported_endpoint_types`. Expression-billed models additionally expose `billing_mode` and `billing_expr`. Do not derive a price from a model name or description.
 - Inspect `billing_mode` and `billing_expr` before interpreting `quota_type`; expression billing can coexist with `quota_type: 0` and does not necessarily mean token billing. Text prices may depend on input/output/cache usage. Image requests use fixed per-request prices or pixel-tier expressions, independent of usage tokens.
 - `billing_expr` is authoritative for expression-billed models. Treat it as opaque configuration: evaluate or display it server-side, do not port the current expression constants into client code, and re-read the catalog when prices change instead of caching forever.
 - `pricing_version` is a compatibility marker for the pricing list as a whole. Compare prices by model ID and per-model fields, not by which record carries the version marker.
-- For balance display, `GET /api/status` exposes the current quota presentation settings, including `quota_display_type`, `custom_currency_symbol`, `custom_currency_exchange_rate`, and `quota_per_unit`. When rendering an authenticated user's balance in the site's display currency, convert from the raw quota value using those status fields rather than a fixed local multiplier. With the current `CUSTOM` display, the conversion is `displayed_credits = raw_quota / quota_per_unit * custom_currency_exchange_rate`.
+- Use the live status currency. For CNY, wallet yuan = raw quota / quota_per_unit × usd_exchange_rate. Do not apply a second conversion to amount_cny.
 - Prices, multipliers, and display-currency settings are operational values that can change. Applications should show live values from these endpoints or clearly label a cached price with its refresh time.
 
 ## Reliability and Errors

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import lts4ai_auth
 import json
 import math
 import os
@@ -91,14 +92,26 @@ def main() -> int:
                 raise ValueError("unexpected /api/pricing response shape")
             fields = ("model_name", "quota_type", "billing_mode", "billing_expr", "model_price", "model_ratio", "completion_ratio", "enable_groups", "supported_endpoint_types", "image_request_billing", "max_images_per_request")
             selected = [row for row in pricing["data"] if isinstance(row, dict) and (not args.model or row.get("model_name") == args.model)]
-            print(json.dumps({"public_pricing": [{key: row[key] for key in fields if key in row} for row in selected]}, ensure_ascii=True))
+            public = [{key: row[key] for key in fields if key in row} for row in selected]
+            videos = [{"id": row["model_name"]} for row in public
+                      if "openai-video" in (row.get("supported_endpoint_types") or [])]
+            if videos:
+                from lts4ai import add_video_offers
+                add_video_offers(service_origin(base_url), videos)
+                video_map = {v["id"]: v["video"] for v in videos}
+                for row in public:
+                    if row["model_name"] in video_map:
+                        name = row["model_name"]
+                        row.clear()
+                        row.update(model_name=name, video=video_map[name])
+            print(json.dumps({"public_pricing": public}, ensure_ascii=True))
 
-        api_key = os.environ.get("LTS4AI_API_KEY")
+        api_key = lts4ai_auth.read_key(service_origin(base_url))
         if not api_key:
             if args.model or args.list:
-                print("Set LTS4AI_API_KEY in the environment to query models", file=sys.stderr)
+                print(lts4ai_auth.HELP, file=sys.stderr)
                 return 2
-            print("Authenticated model check: skipped (LTS4AI_API_KEY is not set)")
+            print("尚未连接账号，已完成公开检查")
             return 0
 
         models = model_ids(request_json(f"{base_url}/models", api_key, args.timeout))

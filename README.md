@@ -2,6 +2,20 @@
 
 把本仓库链接、工具名和完整模型 ID 发给能读取 GitHub、修改本机配置的 Agent，即可让它检查兼容性并配置编程工具。仓库也支持从模型广场选模型、直接调用模型和接入应用。
 
+## WorkBuddy 等桌面助手快速开始
+
+[下载官网 ZIP](https://api.lts4ai.com/skill-connect/lts4ai-api-integration.zip) · [连接和切换账号](skills/lts4ai-api-integration/references/connect.md) · [本地参考图和人民币核价](skills/lts4ai-api-integration/references/video.md)
+
+把这一段交给助手即可。已经安装过的请更新整个文件夹，保留自己的素材和任务回执。
+
+```text
+请在当前工作区安装或更新 LTS4AI Skill。优先下载 https://api.lts4ai.com/skill-connect/lts4ai-api-integration.zip
+读取最新版 SKILL.md，检查版本。首次使用直接帮我打开连接页面，不让我配环境变量或重启软件。
+我要用 minimax-h3 把我附上的商品图作为首帧，竖屏 15 秒。请用本站临时素材上传，先告诉我人民币总价，不要生成。
+```
+
+你只需要在弹出的本机页面选择「打开 LTS4AI 控制台授权」或粘贴已有 Key。官网会查找合适的 Key；没有时先显示专用 Key 的上限，等你确认后再创建。连接和核价不会扣款。选定的本地素材仅通过本站限时入口传递，不需要另找图床。
+
 ## 把模型设为编程工具的主模型
 
 下面这段可直接转发。把示例中的 `Codex CLI` 和 `claude-sonnet-5-5--standard` 换成自己的工具和模型即可。
@@ -9,8 +23,8 @@
 ```text
 请读取 https://github.com/ctzlyj/lts4ai-api-integration-skill 里的 skills/lts4ai-api-integration/SKILL.md，
 帮我把 LTS4AI 的 claude-sonnet-5-5--standard 配到本机 Codex CLI。先检查这个完整模型 ID 是否支持客户端所需协议，
-以及我的 LTS4AI_API_KEY 是否有权限。兼容时请实际配置，保留现有登录和其他模型配置，告诉我如何使用和切回。
-如果缺 Key，请告诉我在哪里设置；如果不兼容，请说明原因并保留我的选择。这次只做免费检查。
+以及当前连接是否有权限。兼容时请实际配置，保留现有登录和其他模型配置，告诉我如何使用和切回。
+首次连接请自动打开授权页；如果不兼容，请说明原因并保留我的选择。这次只做免费检查。
 ```
 
 | 目标 | Agent 会检查什么 | 配置步骤 |
@@ -31,10 +45,10 @@ Agent 可以直接读取本仓库工作，无需先安装 Skill。反复使用�
 
 - **选模型**：「列出我现在能用的 LTS4AI 生图模型，说明哪些支持参考图，让我选一个。」
 - **直接调用**：「用我选的模型生成一张蓝色陶瓷杯的商品图，把原图保存到当前目录。」
-- **视频报价**：「列出我能调用的视频模型。用 minimax-h3 查一下 15 秒、768p、竖屏需要多少积分，先不要生成。」
+- **视频报价**：「列出我能调用的视频模型。用 minimax-h3 查一下 15 秒、768p、竖屏需要多少元，先不要生成。」
 - **接入网站**：「给我的网站接入 LTS4AI。网页用下拉框选生图模型，Key 放服务端，接入验证先跑模拟请求。」
 
-通用 Agent 可以读取 [SKILL.md](skills/lts4ai-api-integration/SKILL.md)，使用随 Skill 提供的 Python 3.10+ 脚本或本身的 HTTP 工具。真实调用需要 LTS4AI API Key。配置到运行环境的 `LTS4AI_API_KEY` 后，下面的命令可以立即查询：
+通用 Agent 可以读取 [SKILL.md](skills/lts4ai-api-integration/SKILL.md)，使用随 Skill 提供的 Python 3.10+ 脚本或本身的 HTTP 工具。真实调用需要 LTS4AI API Key。首次使用让助手打开连接页即可，助手可用以下命令查询：
 
 ```text
 python scripts/lts4ai.py catalog --kind image
@@ -172,7 +186,7 @@ LTS4AI_API_KEY=
 
 ### 我可以把 Token 直接发给 Codex 吗？
 
-不建议。Token 应由你亲自粘贴到本地密钥文件或部署平台的 Secret 输入框。不要发在聊天消息中。
+不要把 Token 发到聊天。个人使用时在官网页面确认授权，或者在本机密码框内输入。应用部署时用服务器密钥库。
 
 ### 网页能直接调用 LTS4AI 吗？
 

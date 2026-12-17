@@ -1,6 +1,11 @@
 """LTS4AI 异步视频命令。只通过 lts4ai.py 注册，不单独读取密钥。"""
 
+import argparse
 import hashlib
+from decimal import Decimal, InvalidOperation
+
+import lts4ai_assets
+import lts4ai_auth
 import http.client
 import json
 import math
@@ -25,14 +30,17 @@ MAX_VIDEO = 144 * 1024 * 1024
 def register(commands):
     video = commands.add_parser("video", help="视频报价、提交、查询和下载")
     actions = video.add_subparsers(dest="action", required=True)
-    quote = actions.add_parser("quote", help="仅查本次规格的积分报价")
+    quote = actions.add_parser("quote", help="仅查本次规格的人民币价格")
     submit = actions.add_parser("submit", help="默认只报价，--execute 才创建任务")
     for cmd in (quote, submit):
         cmd.add_argument("--model", required=True, help="完整模型 ID")
         cmd.add_argument("--payload", required=True, help="UTF-8 JSON 文件或 -")
+        lts4ai_assets.add_files(cmd)
     submit.add_argument("--execute", action="store_true", help="按报价提交一次，可能产生费用")
     submit.add_argument("--order", help="业务订单号，提交时必填，作为 Idempotency-Key")
-    submit.add_argument("--max-points", type=float, help="报价高于指定积分时阻止提交")
+    submit.add_argument("--max-points", type=float, help=argparse.SUPPRESS)
+    submit.add_argument("--max-cny", help="本次最高人民币金额，例 1.95")
+    submit.add_argument("--confirm-quote", help="核对上一次免费报价的 quote_id，原参数或金额改变时停止")
     submit.add_argument("--output", type=Path, help="保存脱敏任务回执，用新文件名")
     status = actions.add_parser("status", help="查询原任务，无需再次提交提示词")
     download = actions.add_parser("download", help="确认原任务完成后保存 MP4")
@@ -51,12 +59,13 @@ def _unique(pairs):
     return obj
 
 
-def _payload(args):
+def _payload(args, origin=None, key=None):
     raw = sys.stdin.read() if args.payload == "-" else Path(args.payload).read_text(encoding="utf-8-sig")
     obj = json.loads(raw, object_pairs_hook=_unique)
     if not isinstance(obj, dict) or obj.get("model", args.model) != args.model:
         raise ValueError("请检查 JSON 对象和完整模型 ID")
     obj["model"] = args.model
+    lts4ai_assets.attach(obj, lts4ai_assets.local_files(args), origin, key)
     content = obj.get("content", [])
     if not isinstance(content, list) or ("content" in obj and not content):
         raise ValueError("content 应为非空数组")
@@ -82,6 +91,7 @@ def _payload(args):
     for a, b in (("seconds", "duration"), ("ratio", "aspect_ratio")):
         if a in obj and b in obj:
             raise ValueError(f"{a} 和 {b} 不能同时传入")
+    _materials(obj)
     body = json.dumps(obj, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
     if len(body) > 256 * 1024:
         raise ValueError("视频请求体超过 256 KiB")
@@ -108,11 +118,70 @@ def _json(response):
     return data
 
 
-def _points(data):
-    value = data.get("points")
-    if type(value) not in (float, int) or not 0 < value < math.inf:
-        raise ValueError("视频接口未返回有效积分")
-    return value
+def _materials(obj):
+    links = []
+    for field, role in (("first_frame_image", "first_frame"), ("input_reference", "first_frame"),
+                        ("image", "first_frame"), ("last_frame_image", "last_frame"),
+                        ("reference_image", "reference_image")):
+        if field in obj:
+            links.append((role, obj[field]))
+    for item in obj.get("content", []):
+        if item.get("type") == "text":
+            continue
+        field = item.get("type")
+        if field not in ("image_url", "video_url", "audio_url") or not isinstance(item.get(field), dict):
+            raise ValueError("素材数据不完整，未提交")
+        links.append((item.get("role"), item[field].get("url")))
+    counts = {"images": 0, "videos": 0, "audios": 0, "first_frame": 0, "last_frame": 0}
+    for role, url in links:
+        if not isinstance(url, str) or not url.startswith("https://"):
+            raise ValueError("请用 --image 等附件参数传本地文件，助手会处理临时上传。未提交。")
+        if role in ("first_frame", "last_frame"):
+            counts[role] += 1
+            counts["images"] += 1
+        elif role in ("reference_image", "reference_video", "reference_audio"):
+            counts[role[10:] + "s"] += 1
+        else:
+            raise ValueError("请核对参考素材角色，未提交")
+    return counts
+
+
+def _decimal(value):
+    if type(value) not in (float, int) or not math.isfinite(value) or value <= 0:
+        raise ValueError("未取得有效人民币价格，已停止")
+    return Decimal(str(value))
+
+
+def _yuan(data):
+    if data.get("currency") not in (None, "CNY"):
+        raise ValueError("报价币种异常，已停止")
+    if "amount_cny" in data:
+        if data.get("currency") != "CNY":
+            raise ValueError("报价缺少币种，已停止")
+        amount = _decimal(data["amount_cny"])
+        if "points" in data and abs(_decimal(data["points"]) / 45 - amount) > Decimal("0.00000001"):
+            raise ValueError("报价金额不一致，已停止")
+        return amount
+    return _decimal(data.get("points")) / 45
+
+
+def money(data):
+    return {"currency": "CNY", "amount_cny": float(_yuan(data))}
+
+
+def _limit(args):
+    val = getattr(args, "max_cny", None)
+    if val is None:
+        return None
+    if args.max_points is not None:
+        raise ValueError("只能指定一个预算上限，请使用 --max-cny")
+    try:
+        result = Decimal(val)
+    except (InvalidOperation, ValueError, TypeError):
+        raise ValueError("预算必须是非负人民币金额") from None
+    if not result.is_finite() or result < 0:
+        raise ValueError("预算必须是非负人民币金额")
+    return result
 
 
 def _task(data, expected_id=None, model=None):
@@ -126,11 +195,13 @@ def _task(data, expected_id=None, model=None):
     if data.get("billing_status") not in ("held", "charged", "released"):
         raise ValueError("结算状态不明确，请继续核对原单")
     job = {"id": tid, "status": data["status"], "billing_status": data["billing_status"],
-           "points": _points(data)}
+           **money(data)}
     if isinstance(data.get("model"), str) and re.fullmatch(r"[\w.-]{1,96}", data["model"]):
         job["model"] = data["model"]
     if job["status"] == "in_progress" and job["billing_status"] == "charged":
         job["retrieving"] = True
+    if data.get("message") == "结果核对中，请勿重新生成":
+        job["reconciling"] = True
     if type(data.get("progress")) is int and 0 <= data["progress"] <= 100:
         job["progress"] = data["progress"]
     return job
@@ -204,18 +275,22 @@ def _create(args, origin, key, entries):
     if types is not None and (not isinstance(types, list) or "openai-video" not in types):
         raise ValueError("鉴权目录与视频能力声明不一致，请核对模型")
     execute = args.action == "submit" and args.execute
+    maximum = _limit(args)
     if execute:
         if not args.order or not ORDER.fullmatch(args.order):
             raise ValueError("付费提交必须提供有效的 --order 业务订单号")
         if args.max_points is not None and (not math.isfinite(args.max_points) or args.max_points < 0):
-            raise ValueError("--max-points 必须为非负有限积分")
+            raise ValueError("旧版预算无效，请使用 --max-cny 并指定人民币金额")
+        if (args.connect or lts4ai_assets.local_files(args)) and (
+                maximum is None or not re.fullmatch(r"[0-9a-f]{64}", args.confirm_quote or "")):
+            raise ValueError("请先带上原素材免费核价，提交时沿用 --confirm-quote 和 --max-cny。未生成。")
         _new_file(args.output)
-    body = _payload(args)
+    body = _payload(args, origin, key)
     with _request(origin, key, ROOT + "/quote", body) as r:
         quote = _json(r)
     if (quote.get("model") != args.model or quote.get("billing") not in ("per_second", "per_request")
             or type(quote.get("seconds")) is not int or not 1 <= quote["seconds"] <= 60
-            or quote.get("ratio") not in ("9:16", "16:9")
+            or quote.get("ratio") not in ("9:16", "16:9", "1:1", "3:4", "4:3", "21:9", "adaptive")
             or not isinstance(quote.get("resolution"), str)
             or not re.fullmatch(r"[0-9]{1,4}[pk]", quote["resolution"])):
         raise ValueError("视频报价不完整或型号不符，已停止")
@@ -225,14 +300,24 @@ def _create(args, origin, key, entries):
             or requested.get("resolution", quote["resolution"]) != quote["resolution"]
             or requested.get("ratio", requested.get("aspect_ratio", "9:16")) != quote["ratio"]):
         raise ValueError("报价和请求的时长、分辨率或画幅不一致，已停止")
-    price = _points(quote)
-    preview = {k: quote[k] for k in ("model", "seconds", "resolution", "ratio", "points", "billing")}
+    price = _yuan(quote)
+    preview = {k: quote[k] for k in ("model", "seconds", "resolution", "ratio", "billing")}
+    preview.update(money(quote))
+    preview["materials"] = _materials(requested)
+    canonical = json.dumps([origin, hashlib.sha256(key.encode()).hexdigest(), requested, preview],
+                           sort_keys=True, separators=(",", ":")).encode()
+    preview["quote_id"] = hashlib.sha256(canonical).hexdigest()
+    if execute and getattr(args, "confirm_quote", None) is not None and args.confirm_quote != preview["quote_id"]:
+        print(json.dumps({"quote": preview, "generation_sent": False}))
+        raise ValueError("调用账号、素材、参数或金额有变化，请重新确认报价，未提交")
     if not execute:
         print(json.dumps({"quote": preview, "generation_sent": False}))
         return 0
-    if args.max_points is not None and price > args.max_points:
+    if ((maximum is not None and price > maximum) or
+            (args.max_points is not None and
+             (_decimal(quote["points"]) if "points" in quote else price * 45) > Decimal(str(args.max_points)))):
         print(json.dumps({"quote": preview, "generation_sent": False}))
-        raise ValueError("本次报价超过 --max-points，未提交生成")
+        raise ValueError("本次报价超过授权上限，未提交生成")
     print("请保留 --order 和原参数。响应不明时不要换订单号重发。", file=sys.stderr, flush=True)
     with _request(origin, key, ROOT, body, args.order) as response:
         job = _task(_json(response), model=args.model)
@@ -270,7 +355,7 @@ def _existing(args, origin, key):
 
 def run(args, origin, key, entries=None):
     if not key:
-        raise ValueError("请在服务端设置 LTS4AI_API_KEY")
+        raise ValueError("请先由助手打开 LTS4AI 连接页")
     try:
         if args.action in ("status", "download"):
             return _existing(args, origin, key)

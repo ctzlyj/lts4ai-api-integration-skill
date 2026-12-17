@@ -1,6 +1,6 @@
 # Call LTS4AI from an agent
 
-Run commands from the Skill directory. Set `LTS4AI_API_KEY` through your runtime's secret storage. The optional `LTS4AI_BASE_URL` accepts the service origin or that origin followed by `/v1`.
+由助手执行命令。首次使用看[本机连接](connect.md)。有权调用的实际任务可用 `python scripts/lts4ai.py --connect call …`，连接完成后继续。不要让普通用户配置环境变量、手动上传图床或复制脚本。视频本地图片用[视频附件参数](video.md)，图片编辑用 `--file image=本地路径`。独立服务端接入时再参考应用部署指南。
 
 ```text
 python scripts/lts4ai.py catalog --kind image
@@ -12,7 +12,7 @@ The catalog contains exact IDs, access, capabilities, endpoint names and live pr
 
 ## 异步视频
 
-`catalog --kind video` 列出视频入口。使用[视频调用指南](video.md)中的 `video quote`、`video submit`、`video status` 和 `video download`。使用 `call --endpoint openai-video` 时也会先查询报价，只有显式指定 `--execute --order ORDER_ID` 才提交。视频的 `--output` 在提交时保存任务回执，在下载时保存 MP4。
+`catalog --kind video` 列出视频入口。使用[视频调用指南](video.md)中的 `video quote`、`video submit`、`video status` 和 `video download`。使用 `call --endpoint openai-video` 时也会先查询报价，桌面模式提交还需要 `--execute --order ORDER_ID --confirm-quote QUOTE_ID --max-cny 金额`。视频的 `--output` 在提交时保存任务回执，在下载时保存 MP4。
 
 ## Pick the endpoint and payload
 

@@ -49,7 +49,7 @@ class Tests(unittest.TestCase):
             if url.endswith("/api/pricing"): return {"success": True, "data": [{"model_name": "gpt-image-2.6", "max_images_per_request": 1}]}
             if url.endswith("/v1/models"): return {"data": [{"id": "gpt-image-2.6"}]}
             raise AssertionError("Unexpected endpoint")
-        with patch("sys.argv", ["check", "--pricing", "--model", "gpt-image-2.6"]), patch.dict("os.environ", {"LTS4AI_API_KEY": "fixture-only", "LTS4AI_BASE_URL": checker.DEFAULT_BASE_URL}), patch.object(checker, "request_json", fake), contextlib.redirect_stdout(io.StringIO()) as output:
+        with patch("sys.argv", ["check", "--pricing", "--model", "gpt-image-2.6"]), patch.dict("os.environ", {"LTS4AI_API_KEY": "fixture-only", "LTS4AI_BASE_URL": checker.DEFAULT_BASE_URL}), patch.object(checker, "request_json", fake), patch.object(checker.lts4ai_auth, "vault", return_value=None), contextlib.redirect_stdout(io.StringIO()) as output:
             self.assertEqual(checker.main(), 0)
         self.assertEqual(len(urls), 3); self.assertNotIn("fixture-only", output.getvalue())
 

@@ -1,5 +1,7 @@
 # OpenCode 与自定义 Chat Completions 客户端
 
+> 仅用于用户明确指定的独立编程客户端。WorkBuddy 直接调用时请用[本机连接](connect.md)，无需用户配置环境变量或重启。
+
 先用当前环境的 Key 运行只读检查。这里以 `deepseek-v4.1-flash` 为例；收到其他 ID 时，在命令和配置中原样代入。
 
 ```text

@@ -180,8 +180,71 @@ class VideoTests(unittest.TestCase):
         for args in (["video", "quote"], ["video", "submit"], ["call", "--endpoint", "openai-video"]):
             result = self.cli(*args, *CREATE)
             self.assertFalse(result["generation_sent"])
-            self.assertEqual(result["quote"]["points"], 8.25)
+            self.assertEqual(result["quote"]["currency"], "CNY")
+            self.assertAlmostEqual(result["quote"]["amount_cny"], 8.25 / 45)
+            self.assertNotIn("points", result["quote"])
             self.assertEqual(self.paths(), ["/api/pricing", "/v1/models", ROOT + "/quote"])
+
+    def test_15s_product_photo_and_confirmed_budget(self):
+        override = patch(__name__ + ".MODEL", "minimax-h3")
+        override.start()
+        self.addCleanup(override.stop)
+        CREATE = ["--model", MODEL, "--payload", "-"]
+        self.quote.update(currency="CNY", amount_cny=1.95, points=87.75, seconds=15, billing="per_second", model=MODEL)
+        self.job.update(currency="CNY", amount_cny=1.95, points=87.75, model=MODEL)
+        photo = Path(self.tmp.name) / "主图1.jpg"
+        photo.write_bytes(b"fixture")
+        payload = {**PAYLOAD, "seconds": 15}
+        with patch("lts4ai_assets.upload", return_value="https://example.org/asset.jpg") as upload:
+            q = self.cli("video", "quote", *CREATE, "--image", str(photo), payload=payload)["quote"]
+            self.assertEqual(q["materials"]["first_frame"], 1)
+            self.assertEqual(q["amount_cny"], 1.95)
+            self.assertNotIn("points", q)
+            self.assertEqual(json.loads(self.requests[-1][2])["first_frame_image"], "https://example.org/asset.jpg")
+            self.assertNotIn(ROOT, self.paths())
+            self.cli("video", "submit", *CREATE, *EXECUTE, "--image", str(photo),
+                     "--max-cny", "1.94", "--confirm-quote", q["quote_id"], payload=payload, code=1)
+            self.assertNotIn(ROOT, self.paths())
+            self.cli("video", "submit", *CREATE, *EXECUTE, "--max-cny", "1.95",
+                     "--confirm-quote", q["quote_id"], payload=payload, code=1)
+            self.assertNotIn(ROOT, self.paths())
+            result = self.cli("video", "submit", *CREATE, *EXECUTE, "--image", str(photo),
+                              "--max-cny", "1.95", "--confirm-quote", q["quote_id"], payload=payload)
+            self.assertEqual(result["amount_cny"], 1.95)
+            self.assertEqual(self.paths().count(ROOT), 1)
+            self.assertEqual(upload.call_count, 3)
+
+    def test_no_conversion_to_text_when_upload_fails(self):
+        override = patch(__name__ + ".MODEL", "minimax-h3")
+        override.start()
+        self.addCleanup(override.stop)
+        CREATE = ["--model", MODEL, "--payload", "-"]
+        photo = Path(self.tmp.name) / "photo.jpg"
+        photo.write_bytes(b"fixture")
+        with patch("lts4ai_assets.upload", side_effect=ValueError("upload failed")):
+            self.cli("video", "submit", *CREATE, *EXECUTE, "--image", str(photo),
+                     "--max-cny", "1.95", "--confirm-quote", "0" * 64, code=1)
+        self.assertNotIn(ROOT, self.paths())
+        self.assertNotIn(ROOT + "/quote", self.paths())
+
+    def test_desktop_submit_requires_bound_quote(self):
+        for extra in ([], ["--max-cny", "5"], ["--confirm-quote", "a" * 64]):
+            self.cli("--connect", "video", "submit", *CREATE, *EXECUTE, *extra, code=1)
+            self.assertNotIn(ROOT, self.paths())
+            self.assertNotIn(ROOT + "/quote", self.paths())
+
+    def test_public_and_authenticated_catalog_have_only_yuan_for_video(self):
+        for key in ("", "fixture-key"):
+            model = self.cli("catalog", "--model", MODEL, key=key)["models"][0]
+            self.assertEqual(model["pricing"], {"billing": "per_request", "currency": "CNY"})
+            self.assertEqual(model["video"]["tiers"][0]["currency"], "CNY")
+            self.assertNotIn("points", model["video"]["tiers"][0])
+
+    def test_extended_ratio_and_yuan_only(self):
+        self.quote.update(ratio="adaptive", amount_cny=1.95, currency="CNY")
+        self.quote.pop("points")
+        result = self.cli("video", "quote", *CREATE, payload={**PAYLOAD, "ratio": "adaptive"})
+        self.assertEqual(result["quote"]["amount_cny"], 1.95)
 
     def test_one_create_with_cap_and_receipt(self):
         path = self.output.with_suffix(".json")
