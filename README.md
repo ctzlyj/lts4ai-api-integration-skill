@@ -63,13 +63,13 @@ python scripts/lts4ai.py catalog --kind video
 
 [视频调用指南](skills/lts4ai-api-integration/references/video.md)包含文生视频、首尾帧、多图与音视频参考、按规格报价和 MP4 下载示例。已有任务可直接用原密钥和任务号续查，无需重新生成。
 
-在 Skill 目录把 `{"prompt":"夕阳下的海面，镜头缓缓向前","seconds":5,"resolution":"768p","ratio":"9:16"}` 保存为 `video.json`。以下命令只查询报价，不创建任务。
+在 Skill 目录把 `{"prompt":"夕阳下的海面，镜头缓缓向前","seconds":15,"resolution":"768p","ratio":"9:16"}` 保存为 `video.json`。以下命令只查询报价，不创建任务。
 
 ```bash
-python scripts/lts4ai.py video quote --model minimax-h3-15s --payload video.json
+python scripts/lts4ai.py --connect video quote --model minimax-h3-15s --payload video.json
 ```
 
-使用 `video submit` 时，只有加上 `--execute` 和唯一业务订单号 `--order` 才会创建任务。提交后保存返回的 `id`，用 `video status` 查进度，用 `video download` 取回文件。即使已扣费或显示 100%，也要等任务状态为 `completed`。取回文件失败时继续查原单。
+用户确认费用后，桌面助手运行 `--connect video submit` 时带上原素材、`--confirm-quote`、`--max-cny`、唯一业务订单号 `--order` 和 `--execute`。提交后保存返回的 `id`，用 `video status` 查进度，用 `video download` 取回文件。即使已扣费或显示 100%，也要等任务状态为 `completed`。取回文件失败时继续查原单。
 
 ## 它能做什么
 
