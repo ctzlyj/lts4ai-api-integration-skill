@@ -190,8 +190,8 @@ class VideoTests(unittest.TestCase):
         override.start()
         self.addCleanup(override.stop)
         CREATE = ["--model", MODEL, "--payload", "-"]
-        self.quote.update(currency="CNY", amount_cny=1.95, points=87.75, seconds=15, billing="per_second", model=MODEL)
-        self.job.update(currency="CNY", amount_cny=1.95, points=87.75, model=MODEL)
+        self.quote.update(currency="CNY", amount_cny=1.26, points=56.7, seconds=15, billing="per_request", model=MODEL)
+        self.job.update(currency="CNY", amount_cny=1.26, points=56.7, model=MODEL)
         photo = Path(self.tmp.name) / "主图1.jpg"
         photo.write_bytes(b"fixture")
         payload = {**PAYLOAD, "seconds": 15}
@@ -199,21 +199,29 @@ class VideoTests(unittest.TestCase):
             q = self.cli("video", "quote", *CREATE, "--image", str(photo), payload=payload)["quote"]
             self.assertEqual(q["materials"]["first_frame"], 0)
             self.assertEqual(q["materials"]["images"], 1)
-            self.assertEqual(q["amount_cny"], 1.95)
+            self.assertEqual(q["amount_cny"], 1.26)
             self.assertNotIn("points", q)
             self.assertEqual(json.loads(self.requests[-1][2])["content"][1]["image_url"]["url"], "https://example.org/asset.jpg")
             self.assertNotIn(ROOT, self.paths())
             self.cli("video", "submit", *CREATE, *EXECUTE, "--image", str(photo),
-                     "--max-cny", "1.94", "--confirm-quote", q["quote_id"], payload=payload, code=1)
+                     "--max-cny", "1.25", "--confirm-quote", q["quote_id"], payload=payload, code=1)
             self.assertNotIn(ROOT, self.paths())
-            self.cli("video", "submit", *CREATE, *EXECUTE, "--max-cny", "1.95",
+            self.cli("video", "submit", *CREATE, *EXECUTE, "--max-cny", "1.26",
                      "--confirm-quote", q["quote_id"], payload=payload, code=1)
             self.assertNotIn(ROOT, self.paths())
             result = self.cli("video", "submit", *CREATE, *EXECUTE, "--image", str(photo),
-                              "--max-cny", "1.95", "--confirm-quote", q["quote_id"], payload=payload)
-            self.assertEqual(result["amount_cny"], 1.95)
+                              "--max-cny", "1.26", "--confirm-quote", q["quote_id"], payload=payload)
+            self.assertEqual(result["amount_cny"], 1.26)
             self.assertEqual(self.paths().count(ROOT), 1)
             self.assertEqual(upload.call_count, 3)
+
+    def test_quote_change_invalidates_consent_even_with_budget(self):
+        self.quote.update(currency="CNY", amount_cny=4.94, points=222.3)
+        old = self.cli("video", "quote", *CREATE)["quote"]
+        self.quote.update(amount_cny=5.32, points=239.4)
+        self.cli("video", "submit", *CREATE, *EXECUTE, "--max-cny", "6.00",
+                 "--confirm-quote", old["quote_id"], code=1)
+        self.assertNotIn(ROOT, self.paths())
 
     def test_no_conversion_to_text_when_upload_fails(self):
         override = patch(__name__ + ".MODEL", "minimax-h3-15s")

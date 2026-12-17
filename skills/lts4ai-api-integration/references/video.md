@@ -19,7 +19,7 @@ python scripts/lts4ai.py --connect video quote --model minimax-h3-15s --payload 
 
 脚本只读选定文件，检查类型和大小，通过正式站验证上传权限，取得单文件上传许可，分片传至 LTS4AI 的临时素材服务。链接约 6 小时有效。不会把 API Key 发到素材域名。授权页、素材上传和核价都不会创建付费任务。不要将临时链接、签名、密钥或上传许可贴给用户。
 
-4. 检查 `generation_sent=false`、`quote.currency=CNY`、`quote.amount_cny` 与 `quote.materials`。例如图生视频使用 1 张普通参考图时，`images=1`、`first_frame=0`。以实时总价为准，不从目录默认的 5 秒样价推断，不将已是人民币的金额再次换算。普通用户只需看到类似「MiniMax H3，已带入 1 张参考图，15 秒竖屏，合计 ¥1.17，尚未扣款。确认生成吗？」已明确授权同一任务和充足预算时，无需重复确认。
+4. 检查 `generation_sent=false`、`quote.currency=CNY`、`quote.amount_cny` 与 `quote.materials`。例如图生视频使用 1 张普通参考图时，`images=1`、`first_frame=0`。以实时总价为准，不从目录默认的 5 秒样价推断，不将已是人民币的金额再次换算。普通用户只需看到类似「MiniMax H3，已带入 1 张参考图，15 秒竖屏，合计 ¥{本次报价}，尚未扣款。确认生成吗？」已明确授权同一任务和充足预算时，无需重复确认。
 5. 上传失败就停下，说明是格式、网络、权限还是服务错误，保留文件。不要改成纯文本、不要尝试外部图床。不要把本地路径写入 URL 字段。只在明确要求普通参考模式时用 `--reference-image`，避免将首帧与普通参考混为一谈。
 
 ## 文件与素材模式
@@ -57,7 +57,7 @@ python scripts/lts4ai.py --connect video quote --model minimax-h3-15s --payload 
 | `kling-4.5-480p` | 480p 4–45s | 0 / 0 / 0 | 按秒，支持首尾帧 |
 | `kling-4.5-1080p` | 1080p 4–45s | 0 / 0 / 0 | 按秒，支持首尾帧 |
 | `kling-4.5-per-call` | 480p 4–45s、1080p 4–45s | 6 / 0 / 0 | 按次，按顺序标记 [@图一] |
-| `muse-video-2.0-720p` | 720p 4–30s | 20 / 5 / 5 | 按次 |
+| `muse-video-2.0-720p` | 720p 4–20s | 20 / 5 / 5 | 按次 |
 
 ## 动作参考示例
 
@@ -69,10 +69,10 @@ python scripts/lts4ai.py --connect video quote --model minimax-h3-15s --payload 
 
 ## 授权后创建一次
 
-桌面助手提交时必须带上报价编号和人民币上限。确认后为这笔任务生成唯一的 `--order` 并持久化，重复使用原来的附件和同一 JSON。用实际报价的 `quote_id` 与确认的人民币上限替换下面的占位内容。没有授权时不要执行本节命令。
+桌面助手提交时必须带上报价编号和人民币上限。确认后为这笔任务生成唯一的 `--order` 并持久化，重复使用原来的附件和同一 JSON。用实际报价的 `quote_id` 与确认的人民币上限替换下面的占位内容。CONFIRMED_CNY 必须填写本次获准的人民币上限。旧订单仍显示原单金额，不能用当前单价回算。没有授权时不要执行本节命令。
 
 ```text
-python scripts/lts4ai.py --connect video submit --model minimax-h3-15s --payload video.json --image "主图1.jpg" --confirm-quote QUOTE_ID --max-cny 1.17 --order ORDER_ID --output receipt.json --execute
+python scripts/lts4ai.py --connect video submit --model minimax-h3-15s --payload video.json --image "主图1.jpg" --confirm-quote QUOTE_ID --max-cny CONFIRMED_CNY --order ORDER_ID --output receipt.json --execute
 ```
 
 提交前会再次核价。附件、调用账号、参数或价格变化、超预算均应停止，不能跳过检查。程序没有收到明确回执时，先核对原单。不要换订单号重发。通知用户时区分报价、预扣、已结算、已释放。保留原任务号。

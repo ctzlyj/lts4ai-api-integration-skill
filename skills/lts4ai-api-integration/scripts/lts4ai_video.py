@@ -39,7 +39,7 @@ def register(commands):
     submit.add_argument("--execute", action="store_true", help="按报价提交一次，可能产生费用")
     submit.add_argument("--order", help="业务订单号，提交时必填，作为 Idempotency-Key")
     submit.add_argument("--max-points", type=float, help=argparse.SUPPRESS)
-    submit.add_argument("--max-cny", help="本次最高人民币金额，例 1.95")
+    submit.add_argument("--max-cny", help="用户确认的本次最高人民币金额")
     submit.add_argument("--confirm-quote", help="核对上一次免费报价的 quote_id，原参数或金额改变时停止")
     submit.add_argument("--output", type=Path, help="保存脱敏任务回执，用新文件名")
     status = actions.add_parser("status", help="查询原任务，无需再次提交提示词")
