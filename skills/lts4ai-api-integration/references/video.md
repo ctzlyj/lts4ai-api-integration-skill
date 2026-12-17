@@ -57,6 +57,7 @@ python scripts/lts4ai.py --connect video quote --model minimax-h3-15s --payload 
 | `kling-4.5-480p` | 480p 4–45s | 0 / 0 / 0 | 按秒，支持首尾帧 |
 | `kling-4.5-1080p` | 1080p 4–45s | 0 / 0 / 0 | 按秒，支持首尾帧 |
 | `kling-4.5-per-call` | 480p 4–45s、1080p 4–45s | 6 / 0 / 0 | 按次，按顺序标记 [@图一] |
+| `muse-video-2.0-720p` | 720p 4–30s | 20 / 5 / 5 | 按次 |
 
 ## 动作参考示例
 

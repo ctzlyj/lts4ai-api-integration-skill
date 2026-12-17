@@ -39,6 +39,7 @@ CAPABILITIES = {
     'kling-4.5-480p': {'images': 0, 'videos': 0, 'audios': 0, 'total': 0, 'first': True, 'last': True, 'visual': False, 'ratios': ['9:16', '16:9', '1:1', '4:3', '3:4', '21:9'], 'maxPrompt': 22000, 'requiresReference': False, 'mediaCombined': 0, 'videoBilled': False, 'framePromptOptional': True},
     'kling-4.5-1080p': {'images': 0, 'videos': 0, 'audios': 0, 'total': 0, 'first': True, 'last': True, 'visual': False, 'ratios': ['9:16', '16:9', '1:1', '4:3', '3:4', '21:9'], 'maxPrompt': 22000, 'requiresReference': False, 'mediaCombined': 0, 'videoBilled': False, 'framePromptOptional': True},
     'kling-4.5-per-call': {'images': 6, 'videos': 0, 'audios': 0, 'total': 6, 'first': False, 'last': False, 'visual': False, 'ratios': ['9:16', '16:9', '1:1', '4:3', '3:4'], 'maxPrompt': 1500, 'requiresReference': False, 'mediaCombined': 0, 'videoBilled': False, 'framePromptOptional': False},
+    'muse-video-2.0-720p': {'images': 20, 'videos': 5, 'audios': 5, 'total': 30, 'first': False, 'last': False, 'visual': False, 'ratios': ['9:16', '16:9', '1:1', '4:3', '3:4'], 'maxPrompt': 1500, 'requiresReference': False, 'mediaCombined': 0, 'videoBilled': False, 'framePromptOptional': False},
 }
 
 

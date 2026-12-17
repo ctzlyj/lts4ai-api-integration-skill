@@ -64,7 +64,7 @@ class SecureDesktopTests(unittest.TestCase):
                 uploader.assert_not_called()
 
     def test_local_motion_and_frames_are_not_dropped(self):
-        self.assertEqual(len(assets.CAPABILITIES), 20)
+        self.assertEqual(len(assets.CAPABILITIES), 21)
         with tempfile.TemporaryDirectory() as tmp:
             files = [("reference_image", "cast.png"), ("reference_image", "product.png"),
                      ("reference_video", "motion.mp4")]

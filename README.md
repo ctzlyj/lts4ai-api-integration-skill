@@ -59,7 +59,7 @@ python scripts/lts4ai.py catalog --kind video
 
 ## 生成视频与取回原片
 
-[20 个视频入口与素材支持表](skills/lts4ai-api-integration/references/video.md) · 每次先取实时目录，旧订单按原任务号查询。
+[21 个视频入口与素材支持表](skills/lts4ai-api-integration/references/video.md) · 每次先取实时目录，旧订单按原任务号查询。
 
 [视频调用指南](skills/lts4ai-api-integration/references/video.md)包含文生视频、首尾帧、多图与音视频参考、按规格报价和 MP4 下载示例。已有任务可直接用原密钥和任务号续查，无需重新生成。
 
